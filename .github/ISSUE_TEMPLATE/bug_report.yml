@@ -1,0 +1,36 @@
+name: Bug / wrong analysis
+description: Something crashes, or the analysis is wrong (rallies, score, landings, players…)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks! English or French is fine. / Merci ! En français ou en anglais.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, what did you get? Paste the error message if any.
+    validations:
+      required: true
+  - type: input
+    id: sport
+    attributes:
+      label: Sport and format
+      placeholder: badminton doubles
+  - type: textarea
+    id: video
+    attributes:
+      label: Video
+      description: Length, resolution and fps, camera position (behind, side, corner, height). A short clip helps if you can share it (only videos you have the right to share).
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, RTX 4060 8 GB (or Radeon RX 7800 XT, Arc A750, Apple M3…), direct install (or Docker)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `git rev-parse --short HEAD`

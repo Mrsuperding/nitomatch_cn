@@ -1,0 +1,32 @@
+# Pull request titles follow the commit convention of the project (CONTRIBUTING.md):
+# "build(deps): bump …", "ci(deps): bump …".
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      frontend:
+        patterns: ['*']
+    ignore:
+      # vue-tsc cannot run on TypeScript 7 (the native compiler) yet: the build breaks
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope

@@ -1,0 +1,6 @@
+# Commitizen (https://commitizen-tools.github.io/commitizen/): `pip install commitizen`,
+# then `cz commit` writes a message in the project's convention and `cz check` verifies one.
+# The convention is described in CONTRIBUTING.md and checked in CI by
+# scripts/check_commit_message.py.
+[tool.commitizen]
+name = "cz_conventional_commits"

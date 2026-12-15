@@ -1,0 +1,30 @@
+# media & generated data
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+data/
+
+# python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/models/
+*.pt
+
+# node
+frontend/node_modules/
+frontend/dist/
+frontend/dist-site/
+
+# secrets and local tool settings
+.env
+.env.local
+.env.*.local
+.claude/settings.local.json
+
+# misc
+.DS_Store
+Thumbs.db

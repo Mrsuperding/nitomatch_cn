@@ -1,0 +1,24 @@
+name: New sport
+description: Help bring another sport to NitoMatch (tennis, padel, squash, table tennis, volleyball…)
+labels: [new-sport]
+body:
+  - type: markdown
+    attributes:
+      value: Read docs/architecture.md first; it lists what a sport needs.
+  - type: input
+    id: sport
+    attributes:
+      label: Sport
+    validations:
+      required: true
+  - type: textarea
+    id: offer
+    attributes:
+      label: What can you bring?
+      description: Videos with score sheets, ball-tracking weights or datasets, rules and coaching knowledge, code…
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Rules, camera setups, specifics

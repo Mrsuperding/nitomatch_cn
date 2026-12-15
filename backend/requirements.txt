@@ -1,7 +1,7 @@
 # PyTorch with CUDA: install first from the PyTorch index, e.g.
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 # (CPU-only also works, just much slower.)
-ultralytics==8.4.220
+ultralytics==8.4.235
 # network interfaces: the settings page only shows the Wi-Fi / Ethernet address of this computer
 psutil==7.2.2
 opencv-python-headless==5.1.0.95

@@ -32,20 +32,20 @@ backend/
 | `hud.py` | 1411 | HUD 绘制：顶栏、面板、卡片、球场图、羽毛球尾迹、事件横幅 |
 | `coach.py` | 1135 | 教练规则引擎，读取 `knowledge/*.yaml` 生成建议 |
 | `pipeline.py` | 786 | 编排整条分析流程，串联各阶段并写产物 |
-| `api.py` | 749 | FastAPI 路由：任务、标定、导出、预览、健康检查 |
+| `api.py` | 760 | FastAPI 路由：任务、标定、导出、预览、健康检查 |
 | `tactics.py` | 659 | 战术统计：站位、回合结构、得分模式 |
 | `tracker.py` | 608 | 多人跟踪与身份维持 |
 | `replay.py` | 411 | 3D 回放数据（抬升骨架、三维球、相机） |
 | `cli.py` | 395 | 命令行入口 |
-| `jobs.py` | 388 | 任务存储、队列、状态机 |
+| `jobs.py` | 421 | 任务存储、队列、状态机 |
 | `scoring.py` | 373 | 比分解码（动态规划） |
 | `shuttle.py` | 364 | TrackNetV3 推理与羽毛球轨迹 |
-| `photo_calib.py` | 343 | 照片自动标定球场四角 |
+| `photo_calib.py` | 351 | 照片自动标定球场四角 |
 | `trajectory.py` | 336 | 三维弹道拟合（重力 + 阻力） |
 | `takes.py` | 311 | 回合切分：机位一致性判定（手持抖动容忍） |
 | `worker.py` | 303 | 远程 worker |
 | `analysis.py` | 297 | 速度、距离、体能、热区 |
-| `frames_export.py` | 257 | 逐帧数据导出 |
+| `frames_export.py` | 320 | 逐帧数据导出 |
 | `hud_preview.py` | 256 | HUD 实时预览 |
 | `camera.py` | 214 | 由球场 + 网高还原三维相机 |
 | `detect.py` | 205 | YOLO 姿态检测 |
@@ -62,7 +62,8 @@ backend/
 | `memory.py` | 74 | 显存/内存预算 |
 | `service.py` | 62 | 服务模式（Bearer 鉴权） |
 | `outputs.py` | 61 | 产物路径约定 |
-| `config.py` | 32 | 环境变量读取 |
+| `config.py` | 45 | 环境变量读取 |
+| `version.py` | 18 | 版本号（与 package.json、pyproject.toml 同步，见 scripts/check_version.py） |
 
 ## 3. 计划中的结构
 

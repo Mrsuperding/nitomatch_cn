@@ -36,7 +36,7 @@ docs/                              安装、架构、引擎、数据格式与本
 - 不用全局状态；设置通过 dataclass 传递（`JobSettings`、`HudOptions`……）。
 - **引擎里绝不写死显卡厂商**。计算设备来自 `device.current()`，编码器来自 `encoders.pick()`：直接调 `torch.cuda` 的代码只在部分显卡上能用。
 - 格式化与 lint：仓库根目录执行 `ruff format .` 再 `ruff check .`（配置在 `ruff.toml`，ruff 0.17.x）；CI 两项都查。
-- 类型检查：`mypy backend/nitobad backend/nitomatch`（配置见 `mypy.ini`），CI 会跑。
+- 类型检查：`mypy backend/nitobad backend/nitomatch`（配置见 `pyproject.toml` 的 `[tool.mypy]`），CI 会跑。
 - 测试：`backend/tests` 下用 `pytest` 覆盖不需要 GPU 的逻辑（几何、计分、判定规则、解析）。用合成的小输入，不要提交视频。
 
 ## TypeScript 与 Vue（前端）

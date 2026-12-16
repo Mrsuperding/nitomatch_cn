@@ -55,7 +55,7 @@ Signed-off-by: 你的名字 <you@example.org>
 ```bash
 # Python 格式化与 lint，在仓库根目录执行（pip install "ruff>=0.17,<0.18"）
 ruff format . && ruff check .
-# Python 类型检查（mypy.ini）
+# Python 类型检查（配置在 pyproject.toml 的 [tool.mypy]）
 mypy backend/nitobad backend/nitomatch
 # 后端测试（不需要 GPU 和模型）
 cd backend && .venv/bin/python -m pip install pytest && .venv/bin/python -m pytest -q tests

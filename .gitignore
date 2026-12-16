@@ -24,7 +24,9 @@ backend/nitomatch-fs-*/
 pip-unpack-*/
 rm-*/
 backend/rmtest/
-tmp*
+# 临时目录（不是 tmp 开头的任意文件：那会误伤 tmp_utils.py 这类源码）
+tmp/
+backend/tmp/
 
 # node
 frontend/node_modules/

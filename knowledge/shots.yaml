@@ -1,0 +1,319 @@
+# Badminton stroke taxonomy (FR/EN) used by the HUD labels (phase 2: shot
+# classification) and by the coaching engine (phase 3).
+#
+# Each shot lists the cues that can be measured from video once the shuttle is
+# tracked (TrackNetV3) and hits are detected:
+#   hitter_zone   : where the hitter stands (front / mid / rear of their half)
+#   contact       : contact height relative to the hitter (above_head / body / low)
+#   trajectory    : shape of the flight (up, flat, down, steep_down)
+#   landing_zone  : where the shuttle lands in the opponent's half
+#   speed_kmh     : typical initial shuttle speed, amateur -> elite
+#   intent        : attack / neutral / defence
+# Label set is close to ShuttleSet's 18-class scheme, merged where the video
+# cannot tell variants apart.
+#
+# The flight is read in 3D (fitted flight, or the 2D track on the vertical plane of the
+# shot), never as "up / down on the image", which perspective inverts for shots towards
+# or away from the camera. The rules that turn these cues into a label are in
+# backend/nitobad/events.py (EventAnalyzer._rule): smash = fast (<= 0.6 s) and down;
+# fast and flat = drive (from below 2.2 m; from above the head when it carries to the middle
+# or the back of the court at 100 km/h or more; leaving slightly upwards without climbing above
+# 2.3 m, e.g. a flat return of serve); drop = down, slower, into the front. Drive or drop is
+# decided by where the shuttle would come down if nobody touched it (free flight from the
+# measured launch): a drop falls in the forecourt, a drive carries 3.5 m or more past the net,
+# also when the player in front cuts it off near the net; a soft shot from body height that
+# would fall in the forecourt is a net shot or a drop, not a drive. Clear = rises
+# >= 0.8 m above the racket to 3 m or more; lift = rises to 2.6 m or flies deep; net shot =
+# stays low into the front (also a last shot seen landing within 2.5 m of the net); block =
+# soft reply to an attack into the front court.
+#
+# What is a hit, and where a rally ends: between two contacts a shuttle only feels gravity
+# and air drag, so a hit is a change of speed that free flight cannot explain (several g;
+# the top of a lob stays under ~1.5 g, however sharp it looks on the image). The same push
+# with a loss of speed, the shuttle staying down afterwards, is the floor: the landing is
+# read at that first touch, not where the shuttle comes to rest (a smash slides on for a
+# metre or two, often across a line).
+
+shots:
+  serve_short:
+    hud: {fr: SERVICE COURT, en: SHORT SERVE, zh: 短发球}
+    fr: Service court
+    en: Short serve
+    zh: 短发球
+    hitter_zone: [mid]
+    contact: low
+    trajectory: flat_up_then_down
+    landing_zone: [front]
+    speed_kmh: [20, 60]
+    intent: neutral
+    notes:
+      fr: Service standard en double. Le volant doit passer juste au-dessus de la bande et tomber derrière la ligne de service court.
+      en: Standard doubles serve. Should skim the net tape and land just past the short service line.
+      zh: 双打标准发球。球应擦网带而过，落在前发球线后不远处。
+
+  serve_long:
+    hud: {fr: SERVICE LONG, en: LONG SERVE, zh: 长发球}
+    fr: Service long / flick
+    en: Long / flick serve
+    zh: 长发球 / 平快发球
+    hitter_zone: [mid]
+    contact: low
+    trajectory: up
+    landing_zone: [rear]
+    speed_kmh: [40, 120]
+    intent: neutral
+    notes:
+      fr: Standard en simple ; en double, le flick surprend un receveur trop avancé.
+      en: Standard in singles; in doubles the flick punishes a receiver standing too close.
+      zh: 单打中的常规发球；双打中，平快发球可惩罚站位过前的接发球员。
+
+  serve:
+    hud: {fr: SERVICE, en: SERVE, zh: 发球}
+    fr: Service
+    en: Serve
+    zh: 发球
+    notes:
+      fr: Service d'un point dont le volant n'a pas été vu (court ou long inconnu).
+      en: Serve of a point whose shuttle was not seen (short or long unknown).
+      zh: 未看到羽毛球的这一分发球（无法判断是短发球还是长发球）。
+
+  clear:
+    hud: {fr: DÉGAGEMENT, en: CLEAR, zh: 高远球}
+    fr: Dégagement
+    en: Clear
+    zh: 高远球
+    hitter_zone: [rear, mid]
+    contact: above_head
+    trajectory: up
+    landing_zone: [rear]
+    speed_kmh: [60, 200]
+    intent: defence
+    variants:
+      defensive: {fr: Dégagement défensif (haut), en: Defensive (high) clear, zh: 防守高远球（高弧度）}
+      attacking: {fr: Dégagement offensif (tendu), en: Attacking (flat) clear, zh: 进攻高远球（平弧度）}
+    notes:
+      fr: Repousse l'adversaire au fond et donne du temps pour se replacer. Trop court, il offre un smash.
+      en: Pushes the opponent deep and buys recovery time. A short clear invites a smash.
+      zh: 把对手压到后场，为自己争取回位时间。高远球不到位会招致杀球。
+
+  drop:
+    hud: {fr: AMORTI, en: DROP, zh: 吊球}
+    fr: Amorti
+    en: Drop shot
+    zh: 吊球
+    hitter_zone: [rear, mid]
+    contact: above_head
+    trajectory: down
+    landing_zone: [front]
+    speed_kmh: [40, 120]
+    intent: attack
+    variants:
+      slow: {fr: Amorti lent, en: Slow drop, zh: 慢吊}
+      fast: {fr: Amorti rapide / coupé, en: Fast / sliced drop, zh: 快吊 / 劈吊}
+    notes:
+      fr: Même préparation que le smash ou le dégagement pour masquer l'intention. Le volant plonge juste derrière le filet.
+      en: Same preparation as a smash or clear to disguise it. The shuttle dips just past the net.
+      zh: 准备动作与杀球或高远球相同，以隐藏意图。球越过网后即向下坠落。
+
+  smash:
+    hud: {fr: SMASH, en: SMASH, zh: 杀球}
+    fr: Smash
+    en: Smash
+    zh: 杀球
+    hitter_zone: [rear, mid]
+    contact: above_head
+    trajectory: steep_down
+    landing_zone: [mid, rear, front]
+    speed_kmh: [120, 420]
+    intent: attack
+    variants:
+      full: {fr: Smash plein, en: Full smash, zh: 重杀}
+      half: {fr: Demi-smash, en: Half smash, zh: 半杀}
+      jump: {fr: Smash sauté, en: Jump smash, zh: 跳杀}
+    notes:
+      fr: Coup offensif principal. En double, viser le milieu entre les deux défenseurs ou le corps (hanche du côté de la main).
+      en: Main attacking shot. In doubles aim between the defenders or at the body (racket-side hip).
+      zh: 主要进攻技术。双打中，落点瞄准两名防守队员之间或对方身体（持拍手一侧的髋部）。
+
+  drive:
+    hud: {fr: DRIVE, en: DRIVE, zh: 平抽}
+    fr: Drive
+    en: Drive
+    zh: 平抽
+    hitter_zone: [mid]
+    contact: body
+    trajectory: flat
+    landing_zone: [mid, rear]
+    speed_kmh: [80, 200]
+    intent: neutral
+    notes:
+      fr: Échange à plat à hauteur de bande, typique du double. Gagner le drive = forcer l'autre à lever.
+      en: Flat exchange at tape height, typical of doubles. Winning the drive means forcing the other side to lift.
+      zh: 在网带高度进行的平直对抽，常见于双打。赢得平抽对峙就能迫使对方起球。
+
+  push:
+    hud: {fr: POUSSETTE, en: PUSH, zh: 推球}
+    fr: Poussette
+    en: Push
+    zh: 推球
+    hitter_zone: [front, mid]
+    contact: body
+    trajectory: flat_down
+    landing_zone: [mid]
+    speed_kmh: [40, 100]
+    intent: neutral
+    notes:
+      fr: Volant poussé à plat vers le milieu de terrain, souvent entre les deux adversaires ou derrière le joueur avant.
+      en: Flat push into the mid-court, often between the opponents or behind the front player.
+      zh: 沿平直轨迹推向中场，通常推向两名对手之间或前场队员身后。
+
+  lift:
+    hud: {fr: LOB, en: LIFT, zh: 挑球}
+    fr: Lob / relevé
+    en: Lift
+    zh: 挑球
+    hitter_zone: [front, mid]
+    contact: low
+    trajectory: up
+    landing_zone: [rear]
+    speed_kmh: [50, 150]
+    intent: defence
+    notes:
+      fr: Volant relevé depuis l'avant vers le fond. En double, lever = passer en défense (côte à côte).
+      en: Shuttle lifted from the front to the back. In doubles, lifting means switching to defence (side by side).
+      zh: 将球从前场挑向后场。双打中，挑球意味着转入防守（左右平行站位）。
+
+  net_shot:
+    hud: {fr: FILET, en: NET SHOT, zh: 放网}
+    fr: Contre-amorti / jeu au filet
+    en: Net shot
+    zh: 放网
+    hitter_zone: [front]
+    contact: low
+    trajectory: up_then_down
+    landing_zone: [front]
+    speed_kmh: [10, 50]
+    intent: neutral
+    variants:
+      tumble: {fr: Filet roulé, en: Tumbling net shot, zh: 滚网球}
+      cross: {fr: Filet croisé, en: Cross-court net shot, zh: 对角放网}
+    notes:
+      fr: Plus le volant est pris haut et près de la bande, plus le filet est serré et difficile à relever.
+      en: The higher and closer to the tape it is taken, the tighter and harder to lift.
+      zh: 击球点越高、越贴近网带，放网就越贴网，对手也越难挑起。
+
+  net_kill:
+    hud: {fr: KILL, en: NET KILL, zh: 扑球}
+    fr: Kill au filet / rush
+    en: Net kill / rush
+    zh: 扑球 / 抢扑
+    hitter_zone: [front]
+    contact: above_head
+    trajectory: steep_down
+    landing_zone: [front, mid]
+    speed_kmh: [80, 250]
+    intent: attack
+    notes:
+      fr: Volant trop haut au filet, frappé vers le bas avec un geste court. Le joueur avant en double vit pour ce coup.
+      en: A loose net shot punished downwards with a short swing. The doubles front player lives for it.
+      zh: 对质量不高的网前球，用短促挥拍向下扑击。双打前场队员最爱这一拍。
+
+  block:
+    hud: {fr: BLOC, en: BLOCK, zh: 挡网}
+    fr: Bloc / contre de smash
+    en: Block
+    zh: 挡网
+    hitter_zone: [mid, rear]
+    contact: body
+    trajectory: down
+    landing_zone: [front]
+    speed_kmh: [20, 80]
+    intent: defence
+    notes:
+      fr: Retour de smash amorti vers l'avant, utilise la vitesse du smash. Oblige l'attaquant à se déplacer vers l'avant.
+      en: Soft smash return into the front court, reusing the smash pace. Forces the attacker forward.
+      zh: 借杀球来球的速度，将球轻挡回前场。迫使进攻方转入前场。
+
+  # Finer names read on top of a stroke above (events.py, EventAnalyzer._variants): the rules
+  # and the coaching reason on the stroke, the app shows these names.
+  half_smash:
+    hud: {fr: DEMI-SMASH, en: HALF SMASH, zh: 半杀}
+    fr: Demi-smash
+    en: Half smash
+    zh: 半杀
+    base: smash
+    notes:
+      fr: Smash joué en dessous de 70 % de la vitesse des meilleurs smashs du joueur (ou sous 150 km/h). Frappé vers le bas, mais placé plutôt qu'en force.
+      en: A smash below 70 % of the speed of the player's best ones (or below 150 km/h). Hit down, but placed rather than hit through.
+      zh: 杀球速度低于该球员最快杀球的 70 %（或低于 150 km/h）。向下击球，但以落点为主而非全力重杀。
+
+  slice:
+    hud: {fr: SLICE, en: CUT SLICE, zh: 劈吊}
+    fr: Slice
+    en: Cut slice
+    zh: 劈吊
+    base: drop
+    notes:
+      fr: Amorti croisé joué côté coup droit. La raquette n'est pas visible à l'image ; un amorti ne part en croisé que si le tamis coupe le volant.
+      en: Cross-court drop from the forehand side. The racket face is not seen on video; a drop only goes cross-court when the strings cut across the shuttle.
+      zh: 正手位的对角吊球。视频中无法看到拍面；只有拍线切击球托，吊球才会飞向对角线。
+
+  reverse_slice:
+    hud: {fr: SLICE INVERSÉ, en: REVERSE SLICE, zh: 反切吊}
+    fr: Slice inversé
+    en: Reverse slice
+    zh: 反切吊
+    base: drop
+    notes:
+      fr: Amorti croisé joué autour de la tête, le tamis coupant le volant dans l'autre sens.
+      en: Cross-court drop played around the head, the strings cutting the shuttle the other way.
+      zh: 绕头击球的对角吊球，拍线以相反方向切击球托。
+
+  net_spin:
+    hud: {fr: FILET BROSSÉ, en: SPIN NET, zh: 滚网球}
+    fr: Filet brossé
+    en: Spin net
+    zh: 滚网球
+    base: net_shot
+    notes:
+      fr: Contre-amorti droit qui retombe à moins de 1,3 m du filet. Aussi serré, le volant est brossé et culbute au-dessus de la bande.
+      en: Straight net shot that falls within 1.3 m of the net. Played that tight, the shuttle is brushed and tumbles over the tape.
+      zh: 直接放网，使球落在距网 1.3 m 以内。放得如此贴网时，球被拍面搓刷后翻滚过网带。
+
+# How a shot was played (events.py: _stroke, _course, _height, _jump). Left empty when the
+# camera cannot tell (the side of the stroke needs a camera behind a baseline, or a reliable
+# 3D flight).
+qualifiers:
+  stroke:
+    forehand: {fr: Coup droit, en: Forehand, zh: 正手}
+    backhand: {fr: Revers, en: Backhand, zh: 反手}
+    around_head: {fr: Autour de la tête, en: Around the head, zh: 绕头}
+  course:
+    straight: {fr: Droit, en: Straight, zh: 直线}
+    middle: {fr: Centre, en: Middle, zh: 中路}
+    cross: {fr: Croisé, en: Cross, zh: 斜线}
+  height:
+    high: {fr: Contact haut, en: High contact, zh: 高点击球}
+    mid: {fr: Contact mi-hauteur, en: Mid contact, zh: 中点击球}
+    low: {fr: Contact bas, en: Low contact, zh: 低点击球}
+    very_low: {fr: Contact très bas, en: Very low contact, zh: 极低点击球}
+  jump: {fr: 'Saut {cm} cm', en: '{cm} cm jump', zh: '{cm} cm 起跳'}
+
+# How rallies end (used to explain why a point was won or lost)
+point_outcomes:
+  winner:
+    fr: Coup gagnant (volant non touché par l'adversaire)
+    en: Winner (opponent could not touch the shuttle)
+    zh: 制胜球（对手未能碰到球）
+  forced_error:
+    fr: Faute provoquée (l'adversaire touche mais rate sous la pression)
+    en: Forced error (opponent reaches it but fails under pressure)
+    zh: 被迫失误（对手够到球但在压力下回球失败）
+  unforced_error:
+    fr: Faute directe (filet, out, sans pression)
+    en: Unforced error (net, out, no pressure)
+    zh: 主动失误（下网、出界，无压力下失误）
+  service_fault:
+    fr: Faute de service
+    en: Service fault
+    zh: 发球违例

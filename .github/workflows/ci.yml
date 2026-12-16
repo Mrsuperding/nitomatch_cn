@@ -1,0 +1,80 @@
+name: CI
+
+# 每个 PR 与 main 上的推送都跑。检查项与本地 `make check` 一致：
+# 提交信息格式、前端格式与构建、三语文案一致、版本号一致、ruff、mypy、测试。
+on:
+  pull_request:
+    # "edited"：标题改对了要重新检查
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    # PR 用 squash 合并：标题会成为 main 上的提交，所以必须符合提交约定（CONTRIBUTING.md）
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: PR 标题符合提交约定
+        env:
+          # 通过环境变量传递，不拼进脚本：标题是提交者写的任意文本
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check_commit_message.py "$TITLE"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: 格式（.prettierrc.json；`npm run format` 可自动修）
+        run: npm run format:check
+      - name: 三语文案一致（zh / en / fr）
+        run: npm run i18n:check
+      - name: 类型检查与构建
+        run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # 测试只覆盖不依赖模型与 GPU 的部分（几何、比分解码、球路规则、接口）：
+      # 只装引擎的轻依赖，按 requirements.txt 固定；httpx 是 FastAPI 测试客户端需要的。
+      # ruff 限定在 ruff.toml 的次版本：它的格式规则在小版本之间会变。
+      - name: 安装测试依赖
+        run: |
+          python -m pip install pytest "ruff>=0.17,<0.18" mypy httpx $(grep -E '^(numpy|scipy|opencv-python-headless|pyyaml|pillow|fastapi)==' backend/requirements.txt)
+      - name: 版本号一致（package.json / version.py / pyproject.toml）
+        run: python scripts/check_version.py
+      - name: Lint（ruff.toml）
+        run: ruff check .
+      - name: 格式（ruff.toml；`ruff format .` 可自动修）
+        run: ruff format --check .
+      - name: 字节编译每个模块
+        run: python -m compileall -q backend/nitobad backend/nitomatch scripts
+      - name: 类型检查（mypy；逐步收紧，暂不阻塞）
+        # 现有代码的类型标注还不完整（大量裸 dict、NumPy 数组），先用 check_untyped_defs
+        # 级别把新问题挡住；等后端拆分完成、类型化模型落地后再改成阻塞。
+        continue-on-error: true
+        run: mypy backend/nitobad backend/nitomatch
+      - name: 测试
+        working-directory: backend
+        run: python -m pytest -q tests

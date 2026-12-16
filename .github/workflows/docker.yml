@@ -1,0 +1,30 @@
+name: Docker 镜像
+
+# 检查镜像在输入变化后还能构建（CPU 版本：更小，步骤相同）
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - docker-compose.yml
+      - .dockerignore
+      - backend/requirements.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - scripts/download_models.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 构建（CPU）
+        run: docker build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu -t nitomatch:ci .
+      - name: 冒烟测试
+        run: |
+          docker run -d --name ns -p 8000:8000 nitomatch:ci sh -c "cd backend && uvicorn nitobad.api:app --host 0.0.0.0 --port 8000"
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/api/health && break; sleep 2; done
+          curl -fs http://localhost:8000/ | grep -q NitoMatch

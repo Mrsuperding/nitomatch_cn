@@ -111,7 +111,9 @@ def test_the_frames_table_has_every_frame_and_the_hits_on_them(tmp_path):
     assert by_frame[0][head.index("p0_speed_mps")] == "1.5"
     assert by_frame[30][head.index("p0_racket_hand")] == "right"
     assert by_frame[30][head.index("p1_racket_hand")] == "left"  # the left-handed player
-    assert by_frame[30][head.index("shuttle_source")] == "fitted" and by_frame[0][head.index("shuttle_source")] == "none"
+    assert (
+        by_frame[30][head.index("shuttle_source")] == "fitted" and by_frame[0][head.index("shuttle_source")] == "none"
+    )
     assert by_frame[0][head.index("shuttle_img_x")] == ""  # not seen on that frame
     hit = head.index("hit_pid")
     assert by_frame[60][hit] == "1" and by_frame[59][hit] == ""

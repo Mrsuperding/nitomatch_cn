@@ -21,7 +21,7 @@ classifiers = [
 
 [project.optional-dependencies]
 # 测试只需要"轻"依赖：不涉及 torch / ultralytics，CI 因此不用装几个 GB 的轮子
-test = ["pytest>=8.3", "httpx>=0.27"]
+test = ["pytest>=8.3", "httpx>=0.27", "openpyxl>=3.1"]
 # 开发工具（lint / 类型检查 / 提交信息检查）
 dev = ["ruff>=0.17,<0.18", "mypy>=1.13", "pre-commit>=4.0"]
 

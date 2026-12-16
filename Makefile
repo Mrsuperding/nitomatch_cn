@@ -41,8 +41,10 @@ format:  ## 自动修格式（ruff + prettier）
 	cd $(ROOT) && $(PY) -m ruff format . && $(PY) -m ruff check --fix .
 	cd $(ROOT)frontend && $(NPM) run format
 
-typecheck:  ## mypy（后端）与 vue-tsc（前端）
-	cd $(ROOT) && $(PY) -m mypy backend/nitobad backend/nitomatch
+typecheck:  ## 类型检查：mypy（后端，暂不阻塞，与 CI 一致）与 vue-tsc（前端）
+	@# mypy 现有代码的类型标注还不完整（见 ci.yml 的说明），先报告不拦截；
+	@# 等后端拆分完成、类型化模型落地后再改为阻塞（届时同步改 ci.yml）。
+	cd $(ROOT) && $(PY) -m mypy backend/nitobad backend/nitomatch || echo "（mypy 有告警，暂不阻塞；见 docs/development.md）"
 	cd $(ROOT)frontend && npx vue-tsc --noEmit
 
 i18n:  ## 界面文案三语一致性

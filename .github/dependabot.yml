@@ -1,5 +1,5 @@
-# Pull request titles follow the commit convention of the project (CONTRIBUTING.md):
-# "build(deps): bump …", "ci(deps): bump …".
+# 依赖更新的 PR 标题遵循项目的提交约定（CONTRIBUTING.md）：
+# "build(deps): …"、"ci(deps): …"。
 version: 2
 updates:
   - package-ecosystem: npm
@@ -13,7 +13,7 @@ updates:
       frontend:
         patterns: ['*']
     ignore:
-      # vue-tsc cannot run on TypeScript 7 (the native compiler) yet: the build breaks
+      # vue-tsc 还不能在 TypeScript 7（原生编译器）上运行：升级会让构建失败
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
   - package-ecosystem: pip

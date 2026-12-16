@@ -1,23 +1,18 @@
-# Security policy
+# 安全策略
 
-NitoMatch runs locally: the server listens on `localhost` and processes video files you
-choose. Security issues still matter (for example a crafted video or upload that could
-read or write files outside the data folder, or the server being reachable from the
-network when it should not be).
+NitoMatch 在本机运行：默认只监听 `localhost`，处理你主动选择的视频文件。安全问题依然存在（例如特制的视频或上传可能读写 `data/` 之外的文件，或在不应暴露时能从网络访问到服务）。
 
-## Reporting a vulnerability
+## 报告漏洞
 
-Please **do not open a public issue**. Use GitHub's private reporting:
-**Security → Report a vulnerability** on the repository page. Include what is affected,
-how to reproduce it and the impact you expect. You will get an answer as soon as possible;
-fixes are released before details are made public.
+请**不要**提公开 Issue，使用 GitHub 的私密报告：仓库页面 **Security → Report a vulnerability**。请说明受影响的部分、复现方式和预期影响。我们会尽快回复；修复会先在公开发布前完成。
 
-## Supported versions
+## 支持的版本
 
-Only the latest version on `main` receives fixes.
+只有 `main` 上的最新版本会收到修复。
 
-## Running it safely
+## 安全运行
 
-- Keep the default `localhost` binding; do not expose port 8000 to the internet.
-- The Docker image publishes port 8000 on your machine only through `docker compose`;
-  put an authenticating reverse proxy in front if you deploy it on a server.
+- **默认模式**只绑定 `localhost`（`start-backend.ps1`、`start-dev.ps1`），不接受局域网连入。
+- **局域网模式**（`start.ps1` / `start-lan.ps1`，API 与前端都绑定 `0.0.0.0:8000`）是为"手机在同一 Wi-Fi 下打开"这一场景显式开启的：脚本会打印当前局域网地址，并只对本地子网放行防火墙端口。它假定所在网络是可信的家庭或球馆网络；不要在公共 Wi-Fi 或公司网络中开启。
+- 无论哪种模式，都**不要把 8000 端口映射到公网**。如果要在服务器上部署，请在前面加带认证的反向代理（Docker 场景同理）。
+- 上传大小默认上限为 4 GB（`NITOMATCH_MAX_UPLOAD_MB` 可调），超过限制的请求在写入磁盘前即被拒绝。

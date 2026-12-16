@@ -23,10 +23,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 from nitobad.replay import _smooth, body_3d, load_camera  # noqa: E402
 
 JOINTS = (
-    "nose", "left_eye", "right_eye", "left_ear", "right_ear",
-    "left_shoulder", "right_shoulder", "left_elbow", "right_elbow",
-    "left_wrist", "right_wrist", "left_hip", "right_hip",
-    "left_knee", "right_knee", "left_ankle", "right_ankle",
+    "nose",
+    "left_eye",
+    "right_eye",
+    "left_ear",
+    "right_ear",
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle",
 )
 L_WR, R_WR = 9, 10
 SHUTTLE_SRC = {0: "none", 1: "seen", 2: "fitted"}
@@ -107,8 +120,17 @@ def main() -> int:
         wr = R_WR if handed.get(pid, "right") != "left" else L_WR
         wrist_v = _speed_series(_smooth_track(joints[:, wr, :], fps), fps)
         wrist_v = _median3(_median3(wrist_v))
-        pose.append({"pid": pid, "name": p["name"], "side": int(p["side"]), "joints": joints,
-                     "seen": seen, "wrist_idx": wr, "wrist_v": wrist_v})
+        pose.append(
+            {
+                "pid": pid,
+                "name": p["name"],
+                "side": int(p["side"]),
+                "joints": joints,
+                "seen": seen,
+                "wrist_idx": wr,
+                "wrist_v": wrist_v,
+            }
+        )
 
     # strokes: frame -> hit
     hits = []
@@ -122,11 +144,32 @@ def main() -> int:
         head = ["t_s", "frame", "rally"]
         for p in pose:
             tag = f"p{p['pid']}"
-            head += [f"{tag}_name", f"{tag}_x_m", f"{tag}_y_m", f"{tag}_speed_mps", f"{tag}_speed_kmh",
-                     f"{tag}_racket_hand", f"{tag}_wrist_x_m", f"{tag}_wrist_y_m", f"{tag}_wrist_z_m",
-                     f"{tag}_wrist_speed_mps", f"{tag}_wrist_speed_kmh", f"{tag}_seen"]
-        head += ["shuttle_img_x", "shuttle_img_y", "shuttle_x_m", "shuttle_y_m", "shuttle_z_m",
-                 "shuttle_speed_kmh", "shuttle_source", "hit_pid", "hit_shot", "hit_speed_kmh"]
+            head += [
+                f"{tag}_name",
+                f"{tag}_x_m",
+                f"{tag}_y_m",
+                f"{tag}_speed_mps",
+                f"{tag}_speed_kmh",
+                f"{tag}_racket_hand",
+                f"{tag}_wrist_x_m",
+                f"{tag}_wrist_y_m",
+                f"{tag}_wrist_z_m",
+                f"{tag}_wrist_speed_mps",
+                f"{tag}_wrist_speed_kmh",
+                f"{tag}_seen",
+            ]
+        head += [
+            "shuttle_img_x",
+            "shuttle_img_y",
+            "shuttle_x_m",
+            "shuttle_y_m",
+            "shuttle_z_m",
+            "shuttle_speed_kmh",
+            "shuttle_source",
+            "hit_pid",
+            "hit_shot",
+            "hit_speed_kmh",
+        ]
         w.writerow(head)
         rally_of = np.full(n, -1)
         for r in stats["events"]["rallies"]:
@@ -137,17 +180,31 @@ def main() -> int:
                 j = p["joints"][f]
                 wr = j[p["wrist_idx"]]
                 row += [
-                    p["name"], _num(tracks["pos"][tr, f, 0], 2), _num(tracks["pos"][tr, f, 1], 2),
-                    _num(tracks["speed"][tr, f], 2), _num(tracks["speed"][tr, f] * 3.6, 1),
+                    p["name"],
+                    _num(tracks["pos"][tr, f, 0], 2),
+                    _num(tracks["pos"][tr, f, 1], 2),
+                    _num(tracks["speed"][tr, f], 2),
+                    _num(tracks["speed"][tr, f] * 3.6, 1),
                     "left" if p["wrist_idx"] == L_WR else "right",
-                    _num(wr[0]), _num(wr[1]), _num(wr[2]),
-                    _num(p["wrist_v"][f], 2), _num(p["wrist_v"][f] * 3.6, 1),
+                    _num(wr[0]),
+                    _num(wr[1]),
+                    _num(wr[2]),
+                    _num(p["wrist_v"][f], 2),
+                    _num(p["wrist_v"][f] * 3.6, 1),
                     int(bool(p["seen"][f])),
                 ]
-            row += [_num(shuttle_px[f, 0], 1), _num(shuttle_px[f, 1], 1),
-                    _num(shuttle_court[f, 0], 2), _num(shuttle_court[f, 1], 2), _num(shuttle_court[f, 2], 2),
-                    _num(shuttle_speed[f] * 3.6, 1), SHUTTLE_SRC.get(int(shuttle_src[f]), ""),
-                     "", "", ""]
+            row += [
+                _num(shuttle_px[f, 0], 1),
+                _num(shuttle_px[f, 1], 1),
+                _num(shuttle_court[f, 0], 2),
+                _num(shuttle_court[f, 1], 2),
+                _num(shuttle_court[f, 2], 2),
+                _num(shuttle_speed[f] * 3.6, 1),
+                SHUTTLE_SRC.get(int(shuttle_src[f]), ""),
+                "",
+                "",
+                "",
+            ]
             h = by_frame.get(f)
             if h:
                 row[-3:] = [h["pid"], h["shot"], _num(h.get("speed_kmh") or None, 1)]
@@ -160,14 +217,40 @@ def main() -> int:
             for p in pose:
                 j = p["joints"][f]
                 for k, name in enumerate(JOINTS):
-                    w.writerow([round(f / fps, 3), f, p["pid"], p["name"], name,
-                                _num(j[k, 0]), _num(j[k, 1]), _num(j[k, 2]), int(bool(p["seen"][f]))])
+                    w.writerow(
+                        [
+                            round(f / fps, 3),
+                            f,
+                            p["pid"],
+                            p["name"],
+                            name,
+                            _num(j[k, 0]),
+                            _num(j[k, 1]),
+                            _num(j[k, 2]),
+                            int(bool(p["seen"][f])),
+                        ]
+                    )
 
     with (out / "hits.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
-        w.writerow(["t_s", "frame", "rally", "pid", "shot", "shuttle_speed_kmh", "contact",
-                    "direction", "stroke", "course", "height", "inferred",
-                    "racket_wrist_speed_mps", "racket_wrist_speed_kmh"])
+        w.writerow(
+            [
+                "t_s",
+                "frame",
+                "rally",
+                "pid",
+                "shot",
+                "shuttle_speed_kmh",
+                "contact",
+                "direction",
+                "stroke",
+                "course",
+                "height",
+                "inferred",
+                "racket_wrist_speed_mps",
+                "racket_wrist_speed_kmh",
+            ]
+        )
         for h in sorted(hits, key=lambda x: x["frame"]):
             f = int(h["frame"])
             p = next((q for q in pose if q["pid"] == int(h["pid"])), None)
@@ -176,15 +259,29 @@ def main() -> int:
                 if p is not None
                 else np.nan
             )
-            w.writerow([round(f / fps, 3), f, h["rally"], h["pid"], h["shot"],
-                        _num(h.get("speed_kmh") or None, 1), h.get("contact", ""), h.get("direction", ""),
-                        h.get("stroke", ""), h.get("course", ""), h.get("height", ""), int(bool(h.get("inferred"))),
-                        _num(wv, 2), _num(wv * 3.6, 1)])
+            w.writerow(
+                [
+                    round(f / fps, 3),
+                    f,
+                    h["rally"],
+                    h["pid"],
+                    h["shot"],
+                    _num(h.get("speed_kmh") or None, 1),
+                    h.get("contact", ""),
+                    h.get("direction", ""),
+                    h.get("stroke", ""),
+                    h.get("course", ""),
+                    h.get("height", ""),
+                    int(bool(h.get("inferred"))),
+                    _num(wv, 2),
+                    _num(wv * 3.6, 1),
+                ]
+            )
 
     print("written:", out)
     for f in ("frames.csv", "poses3d.csv", "hits.csv"):
         p = out / f
-        print(f"  {f:14s} {p.stat().st_size/1024:8.1f} KB  {sum(1 for _ in p.open(encoding='utf-8-sig'))-1} rows")
+        print(f"  {f:14s} {p.stat().st_size / 1024:8.1f} KB  {sum(1 for _ in p.open(encoding='utf-8-sig')) - 1} rows")
 
     if not args.no_xlsx:
         try:

@@ -1,264 +1,214 @@
-# Install NitoMatch
+# 安装 NitoMatch
 
-NitoMatch is a web app that runs **on your PC**: a Python server does the analysis (on
-the graphics card when possible) and the interface opens in your browser or on an iPhone
-on the same local network. Videos never leave your machine. The interface and reports are
-available in Chinese, English and French.
+NitoMatch 是**跑在你自己的电脑上**的 Web 应用：一个 Python 服务负责分析（有显卡就用显卡），界面在浏览器里打开，同一局域网下的 iPhone 也能访问。视频不会离开你的机器。界面和报告提供中文、英文、法文三种语言。
 
-## Which install?
+## 选哪种安装方式
 
-| | Direct install | Docker |
+| | 直接安装 | Docker |
 |---|---|---|
-| For | Windows (recommended), Linux, macOS | Linux with an NVIDIA or AMD GPU, servers, NAS |
-| Needs | Python 3.12, Node 20+, ffmpeg, Git | Docker (+ NVIDIA Container Toolkit for NVIDIA, AMD driver for AMD) |
-| Disk | ≈ 5 GB | ≈ 8 GB (NVIDIA image), ≈ 2.5 GB (CPU image), more for the AMD image |
-| Pros | Fastest, direct access to your videos | One command, nothing installed on the host |
+| 适用 | Windows（推荐）、Linux、macOS | 带 NVIDIA 或 AMD 显卡的 Linux、服务器、NAS |
+| 需要 | Python 3.12、Node 20+、ffmpeg、Git | Docker（NVIDIA 需 Container Toolkit，AMD 需驱动） |
+| 磁盘 | 约 5 GB | 约 8 GB（NVIDIA 镜像）、约 2.5 GB（CPU 镜像），AMD 镜像更大 |
+| 优点 | 最快，可直接访问你的视频 | 一条命令，宿主机不用装任何东西 |
 
-On Windows the direct install is simplest: Docker Desktop goes through WSL2, the GPU
-image is heavy and reading large videos through a bind mount is slower. On Linux with an
-NVIDIA or AMD card, Docker is very convenient.
+Windows 上直接安装最简单：Docker Desktop 走 WSL2，GPU 镜像很大，通过 bind mount 读大视频也更慢。Linux 上如果用的是 NVIDIA 或 AMD 显卡，Docker 很方便。
 
-## Minimum requirements
+## 最低配置
 
-| | Minimum | Recommended |
+| | 最低 | 推荐 |
 |---|---|---|
-| System | Windows, Linux or macOS, 64-bit | Windows 11 or Linux |
-| Processor | 64-bit: Intel, AMD or Apple silicon | 8 cores, above all without a graphics card |
-| Memory | 8 GB | 16 GB, above all without a graphics card |
-| Graphics card | None: the analysis then runs on the processor, about ten times slower | NVIDIA, AMD, Intel Arc or Apple silicon, with 6 GB of memory or more (see [Graphics cards](#graphics-cards)) |
-| Disk space | 5 GB for a direct install (8 GB with Docker), plus room for your videos | 20 GB free |
-| Software | Python 3.11, Node.js 20.19, ffmpeg and Git (or Docker alone) | Python 3.12, the current Node.js LTS |
-| Browser | An up-to-date Chrome, Edge, Firefox or Safari | – |
-| Internet | For the install and the first run (the models are downloaded) | – |
+| 系统 | Windows / Linux / macOS，64 位 | Windows 11 或 Linux |
+| 处理器 | 64 位：Intel、AMD 或 Apple 芯片 | 8 核，尤其在没有显卡时 |
+| 内存 | 8 GB | 16 GB，尤其在没有显卡时 |
+| 显卡 | 无：分析退回 CPU，约慢十倍 | NVIDIA、AMD、Intel Arc 或 Apple 芯片，显存 6 GB 以上（见[显卡](#显卡)） |
+| 磁盘 | 直接安装 5 GB（Docker 8 GB），另留视频空间 | 20 GB 可用 |
+| 软件 | Python 3.11、Node.js 20.19、ffmpeg、Git（或仅 Docker） | Python 3.12、当前 Node.js LTS |
+| 浏览器 | 较新的 Chrome、Edge、Firefox 或 Safari | — |
+| 网络 | 安装与首次运行需要联网（下载模型） | — |
 
-Measured on a laptop (8-core Ryzen 7, 16 GB of memory, 8 GB RTX 4060, Windows 11) with a
-1080p singles match at 60 frames per second:
+实测（8 核 Ryzen 7、16 GB 内存、8 GB RTX 4060、Windows 11，1080p 60 fps 单打）：
 
-- with the graphics card: about 4 minutes of computing per minute of video, less than
-  3 GB of memory and up to 7 GB on the card;
-- without a graphics card: about 45 minutes of computing per minute of video and up to
-  6 GB of memory;
-- a video at 30 frames per second takes about half that time.
+- 有显卡：每分钟视频约 4 分钟计算，内存不到 3 GB，显存最高约 7 GB；
+- 无显卡：每分钟视频约 45 分钟计算，内存最高约 6 GB；
+- 30 fps 的视频大约只用一半时间。
 
-With a card of less than 8 GB, the analysis lowers its batch sizes by itself: it completed
-at the same speed with the card limited to 4 GB. Below 4 GB it is not tested.
+显存不足 8 GB 时，分析会自动调小 batch：显存限制到 4 GB 时速度基本不变。低于 4 GB 未做测试。
 
 ## Windows
 
-1. Requirements (once), e.g. with winget in PowerShell. One command installs the four
-   (Python, Node, ffmpeg, Git) and accepts their licences without stopping to ask:
+1. 先一次性装好依赖，例如在 PowerShell 里用 winget，四条命令一起装完且不打断询问：
 
    ```powershell
    winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg Git.Git --accept-package-agreements --accept-source-agreements
    ```
 
-2. Close PowerShell and reopen it the normal way (not "as administrator": it would start in
-   `C:\WINDOWS\System32`), then get the project into your home folder and install it
-   (Python environment with the PyTorch build of your graphics card, backend dependencies,
-   TrackNetV3 weights, interface):
+2. 关闭 PowerShell，用普通方式重新打开（不要"以管理员身份运行"，那样会停在 `C:\WINDOWS\System32`），然后把项目拉到用户目录并安装（Python 环境 + 对应显卡的 PyTorch、后端依赖、TrackNetV3 权重、前端）：
 
    ```powershell
    cd $HOME
-   git clone https://github.com/nitocode/nitomatch.git nitomatch
+   git clone https://github.com/Mrsuperding/nitomatch_cn.git nitomatch
    cd nitomatch
    .\setup.ps1
    ```
 
-3. Start it. The app is built if needed and served at <http://localhost:8000>; the script
-   also prints the address to open on an iPhone, for example `http://192.168.1.7:8000`.
+3. 启动。需要时会自动构建前端，服务在 <http://localhost:8000>；脚本同时打印 iPhone 上要打开的地址，例如 `http://192.168.1.7:8000`。
 
    ```powershell
    .\start.ps1
    ```
 
-   The first run asks Windows to allow port 8000 for the local network (one firewall rule,
-   local subnet only). For the Vite development server use `.\start-dev.ps1`.
+   首次运行会请求 Windows 放行 8000 端口（只添加一条仅限本地子网的防火墙规则）。需要 Vite 开发服务器时用 `.\start-dev.ps1`。
 
-If PowerShell refuses to run scripts: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`
-(same for `start.ps1`).
+如果 PowerShell 拒绝执行脚本：`powershell -ExecutionPolicy Bypass -File .\setup.ps1`（`start.ps1` 同理）。
 
-## Linux and macOS
+## Linux 与 macOS
 
-Requirements: Python 3.12 with `venv`, Node 20+ ([nvm](https://github.com/nvm-sh/nvm) if
-your distribution lags behind), ffmpeg, Git. On Ubuntu / Debian:
+依赖：Python 3.12（含 `venv`）、Node 20+（发行版太旧就用 [nvm](https://github.com/nvm-sh/nvm)）、ffmpeg、Git。Ubuntu / Debian：
 
 ```bash
 sudo apt install python3.12 python3.12-venv ffmpeg git
-git clone https://github.com/nitocode/nitomatch.git nitomatch
+git clone https://github.com/Mrsuperding/nitomatch_cn.git nitomatch
 cd nitomatch
 ./setup.sh
-./start.sh          # then open http://localhost:8000
+./start.sh          # 然后打开 http://localhost:8000
 ```
 
-`setup.sh` looks at your graphics card and installs the PyTorch build that matches it:
-NVIDIA, AMD, Intel Arc or Apple silicon, the CPU build otherwise.
+`setup.sh` 会识别显卡，安装与之匹配的 PyTorch：NVIDIA、AMD、Intel Arc 或 Apple 芯片，否则装 CPU 版本。
 
-## Graphics cards
+## 显卡
 
-The analysis runs on the graphics card PyTorch can use. The installer
-(`scripts/install_torch.py`, called by `setup`) picks the build by itself:
+分析跑在 PyTorch 能用的显卡上。安装器（`scripts/install_torch.py`，由 `setup` 调用）会自动选择：
 
-| Card | Windows | Linux | macOS |
+| 显卡 | Windows | Linux | macOS |
 |---|---|---|---|
-| NVIDIA | automatic | automatic | – |
-| AMD Radeon | AMD's own build, installed by hand (recent cards) | automatic (ROCm) | – |
-| Intel Arc, Core Ultra | automatic | automatic | – |
-| Apple (M1 and later) | – | – | automatic |
-| None | CPU | CPU | CPU |
+| NVIDIA | 自动 | 自动 | — |
+| AMD Radeon | AMD 官方构建，需手工安装（较新显卡） | 自动（ROCm） | — |
+| Intel Arc、Core Ultra | 自动 | 自动 | — |
+| Apple（M1 及以后） | — | — | 自动 |
+| 无 | CPU | CPU | CPU |
 
-- **Windows with an AMD card**: the installer sets up the CPU build, which works at once.
-  To use the card, install the PyTorch that AMD publishes into `backend\.venv` by following
-  [its guide](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html)
-  (recent cards only), then run `.\setup.ps1 -Torch skip` again.
-- **Linux with an AMD card**: ROCm opens the card through `/dev/kfd` and `/dev/dri`, which
-  belong to the `render` and `video` groups. Add your user to them
-  (`sudo usermod -aG render,video $USER`), then log out and in again. The Docker image
-  runs as root and does not need it.
-- **Choosing yourself**: `.\setup.ps1 -Torch cpu` or `./setup.sh --torch=cpu`. Values:
-  `cuda` (NVIDIA), `rocm` (AMD on Linux), `xpu` (Intel), `mps` (Apple), `cpu`, and `skip`
-  to leave a PyTorch you installed yourself.
-- **At run time**, `NITOMATCH_DEVICE` forces the CPU or a given card (`cpu`, `cuda:1`…).
-  The header of the app shows the card in use, or "CPU".
-- **Video encoding** uses the card's encoder when it works on your machine (NVIDIA NVENC,
-  AMD AMF, Intel Quick Sync, Apple VideoToolbox), otherwise the CPU (`libx264`).
+- **Windows + AMD 显卡**：安装器会装 CPU 版本，装完即可用。想用显卡，按
+  [AMD 官方指南](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html)
+  把 AMD 发布的 PyTorch 装进 `backend\.venv`（仅较新显卡），再执行一次 `.\setup.ps1 -Torch skip`。
+- **Linux + AMD 显卡**：ROCm 通过 `/dev/kfd` 和 `/dev/dri` 访问显卡，这两个设备属于 `render` 与 `video` 组。把当前用户加进去（`sudo usermod -aG render,video $USER`），然后重新登录。Docker 镜像以 root 运行，不需要这一步。
+- **手动指定**：`.\setup.ps1 -Torch cpu` 或 `./setup.sh --torch=cpu`。可选值：`cuda`（NVIDIA）、`rocm`（Linux 上的 AMD）、`xpu`（Intel）、`mps`（Apple）、`cpu`，以及 `skip`（保留你已装的 PyTorch）。
+- **运行时**可用 `NITOMATCH_DEVICE` 强制指定 CPU 或某张卡（`cpu`、`cuda:1`……）。应用顶栏会显示当前使用的显卡，或显示"CPU"。
+- **视频编码**在可用时使用显卡编码器（NVIDIA NVENC、AMD AMF、Intel Quick Sync、Apple VideoToolbox），否则用 CPU（`libx264`）。
 
-So far only NVIDIA cards are tested by the maintainers. The others go through the same
-code and are supported by PyTorch: if something is wrong with yours, open an issue with
-the card's name and the error.
+目前维护者只测过 NVIDIA 显卡。其它显卡走同一套代码、由 PyTorch 支持：如果出问题，请带上显卡型号与报错提 Issue。
 
-## Command line
+## 命令行
 
-To analyse a video without opening the interface:
+不打开界面直接分析视频：
 
 ```powershell
 .\analyse.ps1 C:\videos\match.mp4      # Windows
 ```
 
 ```bash
-./analyse.sh ~/videos/match.mp4        # Linux, macOS
+./analyse.sh ~/videos/match.mp4        # Linux、macOS
 ```
 
-It asks what it needs (singles or doubles, names, language) and opens a window to click
-the 4 court corners; on a machine without a screen the corners are typed. It writes, next
-to the video, a folder with `output.mp4` (the video with the HUD), `stats.json` (players,
-rallies, shots, score, coaching) and `court_check.jpg` (the court as it was understood).
+它会问必要信息（单打/双打、姓名、语言），并弹出窗口点选球场四个角；没有屏幕的机器上改为手动输入坐标。结果写在视频旁边的文件夹里：`output.mp4`（带 HUD 的视频）、`stats.json`（球员、回合、球路、比分、教练建议）、`court_check.jpg`（程序理解的球场）。
 
-| Option | Use |
+| 参数 | 用途 |
 |---|---|
-| `--mode singles` / `doubles` | skip the question |
-| `--corners "x,y;x,y;x,y;x,y"` | court corners in pixels: the two of one baseline, then the two of the other |
-| `--names "Ana,Ben,Cleo,Dan"` | players, side A then side B |
-| `--start 30 --end 300` | analyse only that part of the video (seconds) |
-| `--final-score 21-15` | the known final score: points are more reliable |
-| `--lang zh` / `en` / `fr` | language of the HUD and of the coaching (default: `zh`) |
-| `--library` | add the analysis to the interface's list (corrections, 3D replay) |
-| `--yes` | ask nothing: take the defaults (needs `--corners`) |
-| `--help` | every option |
+| `--mode singles` / `doubles` | 跳过提问 |
+| `--corners "x,y;x,y;x,y;x,y"` | 球场四角像素坐标：一条底线的两点，再另一条底线的两点 |
+| `--names "Ana,Ben,Cleo,Dan"` | 球员姓名，先 A 方后 B 方 |
+| `--start 30 --end 300` | 只分析该时间段（秒） |
+| `--final-score 21-15` | 已知的最终比分：比分判定更可靠 |
+| `--lang zh` / `en` / `fr` | HUD 与教练文案的语言（默认 `zh`） |
+| `--library` | 把结果加入界面的任务列表（可修正、可 3D 回放） |
+| `--yes` | 不再提问，全部用默认值（需要 `--corners`） |
+| `--help` | 查看全部参数 |
 
-The interface remains the complete tool (HUD design, corrections, 3D replay): the command
-line is the quick way, with the default HUD.
+界面仍是完整工具（HUD 设计、修正、3D 回放）；命令行是使用默认 HUD 的快捷方式。
 
 ## Docker
 
-With an NVIDIA card: on Linux install the
-[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html);
-on Windows, Docker Desktop (WSL2 engine) exposes the GPU by itself. With an AMD card,
-install the AMD driver (`amdgpu`) on the host: Docker passes the card through as devices,
-no toolkit is needed.
+NVIDIA 显卡：Linux 上先装
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)；
+Windows 上 Docker Desktop（WSL2 引擎）会自行暴露 GPU。AMD 显卡：宿主机装好 `amdgpu` 驱动，Docker 以设备方式直通，不需要 toolkit。
 
 ```bash
-git clone https://github.com/nitocode/nitomatch.git nitomatch
+git clone https://github.com/Mrsuperding/nitomatch_cn.git nitomatch
 cd nitomatch
-docker compose --profile nvidia up -d --build        # NVIDIA GPU
-docker compose --profile rocm   up -d --build        # or: AMD GPU
-docker compose --profile cpu    up -d --build        # or: CPU only
+docker compose --profile nvidia up -d --build        # NVIDIA 显卡
+docker compose --profile rocm   up -d --build        # 或：AMD 显卡
+docker compose --profile cpu    up -d --build        # 或：仅 CPU
 ```
 
-The GPU image is for NVIDIA and AMD cards, and drives them through PyTorch. The AMD image
-is the largest: PyTorch's ROCm build alone is a 6.2 GB download (its size once built was
-not measured). Each image has its own profile, so a command only ever starts its own. An
-Intel or Apple card is not driven in Docker: use the direct install, or the CPU image.
+GPU 镜像面向 NVIDIA 与 AMD，由 PyTorch 驱动。AMD 镜像最大：仅 PyTorch 的 ROCm 构建就有 6.2 GB（构建后的体积未测）。每个镜像有独立 profile，一条命令只会启动自己的那一个。Intel 或 Apple 显卡不支持 Docker 驱动：请用直接安装或 CPU 镜像。
 
-Open <http://localhost:8000> (the server also serves the interface). Analyses are stored
-in `./data` (same layout as a direct install), model weights in the `models` volume,
-downloaded on first start. Logs: `docker compose logs -f`.
+打开 <http://localhost:8000>（服务同时提供界面）。分析结果存在 `./data`（与直接安装相同的结构），模型权重在 `models` 卷里，首次启动时下载。日志：`docker compose logs -f`。
 
-## Models
+镜像内的容器以非 root 用户 `nitomatch`（UID 10001）运行，`/app/data` 与 `/app/backend/models` 两个卷需对该 UID 可写；用 `docker compose` 时由它自动建卷，权限正确。
 
-| Model | Use | Licence | Where |
+## 模型
+
+| 模型 | 用途 | 许可 | 位置 |
 |---|---|---|---|
-| YOLO11m-pose (Ultralytics) | players + 17 keypoints | AGPL-3.0 | downloaded on first analysis to `backend/models/` |
-| TrackNetV3 (+ optional InpaintNet) | shuttle | MIT | `scripts/download_models.py` → `backend/models/tracknetv3/` |
+| YOLO11m-pose（Ultralytics） | 球员 + 17 个关键点 | AGPL-3.0 | 首次分析时下载到 `backend/models/` |
+| TrackNetV3（可选 InpaintNet） | 羽毛球 | MIT | `scripts/download_models.py` → `backend/models/tracknetv3/` |
 
-If the TrackNetV3 download fails (Google Drive quota), get `TrackNetV3_ckpts.zip` from
-[qaz812345/TrackNetV3](https://github.com/qaz812345/TrackNetV3) and put
-`TrackNet_best.pt` (and, optionally, `InpaintNet_best.pt`) in `backend/models/tracknetv3/`.
-Without TrackNet the analysis runs without the shuttle (players and movement stats only);
-without InpaintNet the shuttle is still tracked.
+如果 TrackNetV3 下载失败（Google Drive 配额），从
+[qaz812345/TrackNetV3](https://github.com/qaz812345/TrackNetV3) 取 `TrackNetV3_ckpts.zip`，把
+`TrackNet_best.pt`（以及可选的 `InpaintNet_best.pt`）放进 `backend/models/tracknetv3/`。
+没有 TrackNet 时分析仍可运行，但没有羽毛球数据（只有球员与跑动统计）；没有 InpaintNet 时羽毛球仍能跟踪，只是缺帧无法补全。
 
-## Settings
+## 配置
 
-Environment variables:
+环境变量：
 
-| Variable | Default | Role |
+| 变量 | 默认值 | 作用 |
 |---|---|---|
-| `NITOMATCH_DEVICE` | `auto` | where the models run: `auto`, `cpu`, `cuda`, `cuda:1`, `xpu`, `mps` |
-| `NITOMATCH_POSE_MODEL` | `yolo11m-pose.pt` | Ultralytics pose model (`yolo11l-pose.pt` is more precise, slower) |
-| `NITOMATCH_POSE_IMGSZ` | `1280` | inference resolution |
-| `NITOMATCH_BATCH_SIZE` | `8` | batch size (lower it when the card runs out of memory) |
-| `NITOMATCH_ENCODER` | `auto` | `h264_nvenc`, `h264_amf`, `h264_qsv`, `h264_videotoolbox` or `libx264` |
-| `NITOMATCH_RENDER_WORKERS` | `0` | processes drawing the result video: `0` = one per free core, at most 4; `1` = none |
-| `NITOMATCH_DATA_DIR` | `data/` | where analyses are stored |
-| `NITOMATCH_MODELS_DIR` | `backend/models/` | model weights |
-| `NITOMATCH_SERVICE_TOKEN` | (none) | runs the app as the service of another server: every `/api/` route but `/api/health` asks for `Authorization: Bearer <token>`, and badminton jobs can be made on a video lent through a web link (`POST /api/jobs/remote`, `{"url", "filename"}`; a new link: `PUT /api/jobs/<id>/remote`), read where it is instead of copied. The 3D replay of an analysis made by a worker: `POST /api/replay/lent`, `{"key", "stats", "scene", "tracks", "t0", "t1"}`, links to its `stats.json`, `scene.npz` and `tracks.npz`, copied once under `data/lent/<key>/` and deleted after 3 days unused. Its `match.json` and bundles: `POST /api/export/lent`, `{"key", "kind", "stats", "scene", "tracks", "settings", "video", "created_at"}` (`kind`: `match`, `setup` or `results`, the last without the HUD video). Leave it unset for the usual app |
+| `NITOMATCH_DEVICE` | `auto` | 模型运行设备：`auto`、`cpu`、`cuda`、`cuda:1`、`xpu`、`mps` |
+| `NITOMATCH_POSE_MODEL` | `yolo11m-pose.pt` | Ultralytics 姿态模型（`yolo11l-pose.pt` 更准但更慢） |
+| `NITOMATCH_POSE_IMGSZ` | `1280` | 推理分辨率 |
+| `NITOMATCH_BATCH_SIZE` | `8` | 批大小（显存不足时调小） |
+| `NITOMATCH_ENCODER` | `auto` | `h264_nvenc`、`h264_amf`、`h264_qsv`、`h264_videotoolbox` 或 `libx264` |
+| `NITOMATCH_RENDER_WORKERS` | `0` | 渲染结果视频的进程数：`0` = 每个空闲核心一个，最多 4 个；`1` = 不并行 |
+| `NITOMATCH_MAX_UPLOAD_MB` | `4096` | 单个上传文件的大小上限（MB），超出直接拒绝 |
+| `NITOMATCH_DATA_DIR` | `data/` | 分析结果存放位置 |
+| `NITOMATCH_MODELS_DIR` | `backend/models/` | 模型权重 |
+| `NITOMATCH_SERVICE_TOKEN` | （无） | 把应用当作其它服务器的后端服务运行：除 `/api/health` 外所有 `/api/` 路由都要求 `Authorization: Bearer <token>`，并可通过网络链接外借视频（`POST /api/jobs/remote`，`{"url","filename"}`；更换链接用 `PUT /api/jobs/<id>/remote`），就地读取而不复制。worker 分析结果的 3D 回放：`POST /api/replay/lent`（`{"key","stats","scene","tracks","t0","t1"}`），链接其 `stats.json`、`scene.npz` 与 `tracks.npz`，复制到 `data/lent/<key>/`，3 天未使用即删除。导出 `match.json` 与整包：`POST /api/export/lent`（`{"key","kind","stats","scene","tracks","settings","video","created_at"}`，`kind` 取 `match`、`setup` 或 `results`，最后一种不含 HUD 视频）。普通使用不要设置 |
 
-## First analysis
+## 第一次分析
 
-Badminton:
+羽毛球：
 
-1. **Import** the video (MP4, MOV, MKV, WEBM) on the Badminton page.
-2. **Clip** (optional): keep only the match.
-3. **Court**: click the 4 corners, **Snap to lines**, check the dashed blue net follows the tape.
-4. **Players**: singles or doubles, detect, name them.
-5. **HUD**: start from a template, tune it.
-6. **Analysis**: starting score, optionally the final score or the score sheet → **Generate**.
-7. **Results**: HUD video, stats, rallies (fix a winner by hand: everything is recomputed
-   without re-running detection), coaching.
+1. 在羽毛球页**导入**视频（MP4、MOV、MKV、WEBM）。
+2. **裁剪**（可选）：只保留比赛部分。
+3. **球场**：点四个角，**吸附到边线**，确认蓝色虚线网贴合实际网带。
+4. **球员**：单打或双打，自动检测并命名。
+5. **HUD**：从模板开始，再微调。
+6. **分析**：起始比分，可选填最终比分或记分表 → **开始生成**。
+7. **结果**：HUD 视频、统计数据、回合（可手工改胜负，只重算不重跑检测）、教练建议。
 
-Filming: fixed camera on a tripod, up high, the whole court in frame, **1080p** (4K costs a
-lot of time for almost no gain), main lens rather than ultra-wide, shuttle visible on the
-floor at the end of rallies.
+拍摄要求：三脚架固定机位、位置稍高、整个球场在画面内、**1080p**（4K 很耗时但几乎没收益）、用主摄而非超广角、回合结束时能看见落在场地上的球。
 
-A top-down view is not required. A side or diagonal view at a moderate height works, with
-the whole court and the players' feet in frame. Upload the original 1080p phone file (not a
-compressed chat copy or a screen recording); at 480×360 the far players are too small. When
-setup cannot find every player, try another moment or continue: the analysis retries player
-detection at 1920 px, then zooms on the far half, and ignores an accidental "other camera"
-split when it would hide the players. If the far player is permanently hidden behind a near
-player, move the camera a little higher or more towards a corner.
+不要求俯拍。侧面或斜侧面机位、中等高度也可以，只要整个球场和球员的脚都在画面内。请上传手机原始 1080p 文件（不要用聊天软件压缩版或翻拍屏幕），480×360 时远端球员太小。设置页找不到全部球员时，换个时间点或直接继续：分析会在 1920 px 重试球员检测，再放大跟踪远端半场，并在可能挡住球员时忽略偶发的"换机位"切分。若远端球员被近端球员永久遮挡，把机位抬高一点或更靠向角上。
 
-Using the app on an iPhone:
+在 iPhone 上使用：
 
-1. Connect the iPhone and the computer to the same Wi-Fi or to the iPhone Personal Hotspot.
-2. Start the computer app (`.\start.ps1` on Windows, `./start.sh` on Linux/macOS) and open the
-   printed `http://<computer-ip>:8000` address in Safari on the iPhone.
-3. The Settings page in the app also shows the address to use. Tap **Share → Add to Home
-   Screen** to keep it as a full-screen app.
-4. Uploading from the iPhone browser, starting the analysis and watching the HUD video all
-   work in that page. The phone and the computer must stay on the same network; no video
-   leaves the local network.
+1. 让 iPhone 和电脑连同一个 Wi-Fi，或连到 iPhone 个人热点。
+2. 启动电脑端应用（Windows 用 `.\start.ps1`，Linux/macOS 用 `./start.sh`），在 iPhone Safari 里打开打印出来的 `http://<电脑IP>:8000`。
+3. 应用的设置页也会显示可用地址。点 **分享 → 添加到主屏幕**，即可当全屏应用使用。
+4. 在 iPhone 浏览器里上传、开始分析、观看 HUD 视频都可以。手机与电脑必须保持在同一网络，视频不会离开局域网。
 
-## Troubleshooting
+## 排错
 
-| Problem | Fix |
+| 现象 | 处理 |
 |---|---|
-| "git" is not recognized | Close and reopen PowerShell after step 1 of the Windows install (PATH), or run `winget install Git.Git` again and then reopen PowerShell. |
-| The header badge says CPU | PyTorch does not see your graphics card: update its driver, run `setup` again (see [Graphics cards](#graphics-cards)). |
-| "ffmpeg not found" | Install ffmpeg, reopen the terminal (PATH). |
-| No shuttle tracking | TrackNetV3 weights missing: `python scripts/download_models.py`. |
-| Port 8000 in use | Close the other app using it, or stop the NitoMatch window that is already running. |
-| "Server offline" in the header, or a video that cannot be sent | The analysis server is not answering. It takes a few seconds to start, and the page notices by itself when it is ready. If it stays offline, look at the server window (the one with "uvicorn"): it shows the error. Run `setup` again if the install was interrupted. |
-| Slow video encoding | The graphics card's encoder needs a recent driver; otherwise the CPU (`libx264`) is used. |
-| "out of memory" during the analysis | Close other programs using the graphics card, or lower `NITOMATCH_BATCH_SIZE`. |
+| 提示找不到 `git` | Windows 安装第 1 步后关闭并重开 PowerShell（PATH 生效），或重新执行 `winget install Git.Git` 再重开 |
+| 顶栏显示 CPU | PyTorch 没识别到显卡：更新驱动，重跑 `setup`（见[显卡](#显卡)） |
+| 提示 "ffmpeg not found" | 安装 ffmpeg 并重开终端（PATH） |
+| 没有羽毛球跟踪 | 缺 TrackNetV3 权重：`python scripts/download_models.py` |
+| 8000 端口被占用 | 关掉占用它的程序，或停掉已在运行的 NitoMatch 窗口 |
+| 顶栏显示"服务器离线"，或视频发不出去 | 分析服务没响应。它启动需要几秒，页面会自动感知就绪。一直离线就看服务窗口（标题含 `uvicorn`）里的报错；安装中断的话重跑 `setup` |
+| 视频编码很慢 | 显卡编码器需要较新驱动，否则退回 CPU（`libx264`） |
+| 分析时报显存不足 | 关掉其它占用显卡的程序，或调小 `NITOMATCH_BATCH_SIZE` |
+| 上传被拒绝，提示文件过大 | 默认上限 4 GB，按需调 `NITOMATCH_MAX_UPLOAD_MB` |
 
-Still stuck? Open an issue with the error message and your OS / GPU.
+还是不行？带上报错信息与操作系统/显卡型号提 Issue。

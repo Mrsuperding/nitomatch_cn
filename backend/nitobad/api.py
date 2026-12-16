@@ -32,11 +32,14 @@ from .pipeline import JobSettings, calibrate_camera, ensure_scene, preview_playe
 from .scoring import check_sequence, parse_scores
 from .shuttle import ShuttleTracker
 from .video import read_frame
+from .version import VERSION
 
-app = FastAPI(title="NitoMatch", version="0.1.0-beta")
+app = FastAPI(title="NitoMatch", version=VERSION)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    # 默认只放开本机 Vite 开发服务器；用 start.ps1 在 8000 端口同时提供界面时是同源请求，
+    # 不需要跨域。局域网或反向代理后面要放开时用 NITOMATCH_CORS_ORIGINS 显式列出。
+    allow_origins=list(settings.cors_origins),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -321,8 +324,13 @@ def create_job(file: UploadFile = File(...)) -> dict:
     name = Path(file.filename or "video.mp4").name
     if Path(name).suffix.lower() not in VIDEO_EXT:
         raise HTTPException(400, "unsupported file type")
+    # 先按浏览器报的大小快速拒绝，免得为了一个 4 GB 的文件先传完再失败；
+    # 真正的防线在 jobs.new_job 里（边写边计数，超限立即中止并删掉半个文件）
+    limit = settings.max_upload_bytes
+    if limit and file.size and file.size > limit:
+        raise HTTPException(413, f"upload too large: limit {settings.max_upload_mb} MB (NITOMATCH_MAX_UPLOAD_MB)")
     try:
-        return store.create(name, file.file)
+        return store.create(name, file.file, max_bytes=limit)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -432,8 +440,13 @@ async def court_photo(job_id: str, request: Request) -> dict:
         res["players"] = await run_in_threadpool(
             photo_calib.players_on_court, img, res["candidates"][0]["corners"], mode
         )
-    res["photo"] = {"width": img.shape[1], "height": img.shape[0], "video_width": vw, "video_height": vh,
-                    "same_aspect": bool(abs(fx - fy) <= 0.02 * max(fx, fy))}
+    res["photo"] = {
+        "width": img.shape[1],
+        "height": img.shape[0],
+        "video_width": vw,
+        "video_height": vh,
+        "same_aspect": bool(abs(fx - fy) <= 0.02 * max(fx, fy)),
+    }
     path = store.dir(job_id) / "panorama.jpg"
     await run_in_threadpool(cv2.imwrite, str(path), img)
     return res
@@ -449,7 +462,9 @@ async def court_verify(job_id: str, request: Request, t: float | None = None) ->
         raise HTTPException(404, "no calibration photo for this job")
     photo = await run_in_threadpool(cv2.imread, str(path))
     img = (
-        await run_in_threadpool(read_frame, store.video_path(job_id), t) if t is not None else _photo(await request.body())
+        await run_in_threadpool(read_frame, store.video_path(job_id), t)
+        if t is not None
+        else _photo(await request.body())
     )
     return await run_in_threadpool(photo_calib.compare, photo, img)
 
@@ -701,9 +716,7 @@ def job_frames(job_id: str, kind: Literal["xlsx", "frames", "hits", "poses"] = "
         body, media, name = frames_export.payload(d, kind)
     except ImportError:  # the workbook needs openpyxl, the tables do not
         raise HTTPException(501, "the Excel file needs openpyxl: pip install openpyxl, or download a .csv")
-    return Response(
-        content=body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'}
-    )
+    return Response(content=body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/api/jobs/{job_id}/bundle")

@@ -5,6 +5,7 @@
 #   2. 首次运行时在 Windows 防火墙放行 8000 端口（仅本地子网）；
 #   3. 显示 iPhone 应打开的地址；
 #   4. 在电脑上打开 http://localhost:8000。
+#   5. 如果项目根目录有 .env（参考 .env.example），其中的变量会传给分析服务。
 #
 # 用法：在项目根目录右键“使用 PowerShell 运行”，或执行 .\start-lan.ps1
 # 可选：.\start-lan.ps1 -NoOpen -NoPause   （不打开浏览器、结束时不等按键）
@@ -70,9 +71,11 @@ try {
 
 if (-not $running) {
     # 在单独窗口里运行 uvicorn，日志也会显示在那个窗口。
+    # .env（可选）在子进程里解析，避免把值拼进命令行时的引号问题。
     $inner = @"
 `$env:PATH = '$ffmpegDir;' + `$env:PATH
 Set-Location -LiteralPath '$root\backend'
+Get-Content -LiteralPath '$root\.env' -ErrorAction SilentlyContinue | Where-Object { `$_ -match '^\s*[^#\s][^=]*=' } | ForEach-Object { `$kv = `$_ -split '=', 2; Set-Item -Path ('env:' + `$kv[0].Trim()) -Value (`$kv[1].Trim().Trim('"').Trim("'")) }
 & '$py' -m uvicorn nitobad.api:app --host 0.0.0.0 --port 8000 2>&1 | Tee-Object -FilePath '$log' -Append
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))

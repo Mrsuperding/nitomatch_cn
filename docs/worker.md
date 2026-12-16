@@ -1,62 +1,52 @@
-# Analysing for a server
+# 为服务器分析
 
-The local app and the command line analyse the videos of the person in front of the
-machine. `nitobad.worker` analyses the videos a server hands out: the hosted NitoMatch
-service, or any server that speaks the same few calls. It is the same pipeline, with the
-same results.
+本地应用和命令行分析的是"机器前面那个人"自己的视频。`nitobad.worker` 分析的是服务器分发的视频：托管的 NitoMatch 服务，或任何实现了同样几个接口的服务器。用的是同一条流水线，结果也一样。
 
 ```bash
 cd backend
 NITOMATCH_WORKER_TOKEN=nmw_... python -m nitobad.worker --server https://app.nitomatch.com
 ```
 
-On Windows (PowerShell): `$env:NITOMATCH_WORKER_TOKEN = "nmw_..."` first. The server's
-address can also be given as `NITOMATCH_WORKER_SERVER`. Prefer the variable to `--token`:
-a command line can be read by the other users of the machine.
+Windows（PowerShell）先设环境变量：
 
-| Option | What |
+```powershell
+$env:NITOMATCH_WORKER_TOKEN = "nmw_..."
+python -m nitobad.worker --server https://app.nitomatch.com
+```
+
+服务器地址也可以用 `NITOMATCH_WORKER_SERVER` 给。优先用环境变量而不是 `--token`：同一台机器上的其他用户能看到命令行。
+
+| 参数 | 作用 |
 |---|---|
-| `--server` | address of the server; `https` only, except for this very machine |
-| `--token` | this worker's token, given by the server's owner |
-| `--workdir` | where a video is kept while it is analysed (default: the temporary folder) |
-| `--poll` | seconds between two questions when there is no work (default 10) |
-| `--once` | stop after one analysis, or at once when there is none |
-| `--sports` | the sports to take, e.g. `badminton` (default: `badminton,football,goalkeeper`; or `NITOMATCH_WORKER_SPORTS`) |
+| `--server` | 服务器地址；只接受 `https`，本机除外 |
+| `--token` | 本 worker 的令牌，由服务器所有者提供 |
+| `--workdir` | 分析期间视频存放的位置（默认临时目录） |
+| `--poll` | 没有任务时两次询问之间的秒数（默认 10） |
+| `--once` | 做完一个分析就退出；没有任务时立即退出 |
+| `--sports` | 接受的运动，例如 `badminton`（默认 `badminton`，或 `NITOMATCH_WORKER_SPORTS`） |
 
-What to know before leaving it running:
+让它长期跑之前要知道的事：
 
-- **It only makes outgoing calls.** Nothing has to be opened on the machine or its
-  router: a laptop at home works as well as a rented graphics card.
-- **It needs what an analysis needs**: the models (`python scripts/download_models.py`)
-  and, to be of any use, a graphics card ([install.md](install.md)). It refuses to start
-  without the shuttle weights rather than deliver less than what was asked (a worker for
-  football alone, `--sports football`, does without them).
-- **One analysis at a time**, and nothing is kept: the video and the results are removed
-  from the machine as soon as they are sent, whatever happened.
-- **Stopping it** (Ctrl+C, or SIGTERM on a rented machine) gives the analysis in progress
-  back to the server at once, for another worker.
-- **A failure says whose it was.** Out of memory, a full disk or a network cut are the
-  machine's: the server may try again, here or elsewhere. Anything else is the video's or
-  its settings': the server is told not to.
+- **只发起出站请求。** 机器和路由器都不用开放端口：家里的笔记本和租来的显卡一样能用。
+- **需要分析所需的一切**：模型（`python scripts/download_models.py`）以及显卡（见 [install.md](install.md)）。缺羽毛球权重时它会直接拒绝启动，而不是交付质量不够的结果。
+- **一次只做一个分析**，不留数据：视频与结果在发送完成后立刻从机器上删除，无论成败。
+- **停止时**（Ctrl+C，租用机器上是 SIGTERM）把进行中的分析立即交还服务器，由别的 worker 接手。
+- **失败会说明责任在谁。** 显存不足、磁盘满、网络中断属于机器的问题：服务器可以重试，在这台或别处。其余都是视频或其设置的问题：会告知服务器不要重试。
 
-## On a rented graphics card
+## 在租用的显卡上
 
-A rented machine starts from nothing each time, so `Dockerfile.worker` builds an image
-of the worker alone, with the model weights inside: no web interface, and nothing to
-download when it starts. It runs as user 42420 with `/workspace` as its home, which is
-what OVHcloud AI Training requires; other hosts run it the same way.
+租用机器每次都从零开始，所以 `Dockerfile.worker` 只构建 worker 的镜像，并把模型权重打进镜像：没有 Web 界面，启动时不需要下载任何东西。它以用户 42420 运行、`/workspace` 作为家目录，这是 OVHcloud AI Training 的要求；其它平台同样运行。
 
 ```bash
 docker build -f Dockerfile.worker -t nitomatch-worker .
-docker run --rm --gpus all --shm-size=1g -e NITOMATCH_WORKER_SERVER=https://... -e NITOMATCH_WORKER_TOKEN=nmw_... nitomatch-worker --once
+docker run --rm --gpus all --shm-size=1g \
+  -e NITOMATCH_WORKER_SERVER=https://... -e NITOMATCH_WORKER_TOKEN=nmw_... \
+  nitomatch-worker --once
 ```
 
-The image is about 4.6 GB to send to a registry. The host only needs the NVIDIA driver:
-the PyTorch wheels bring their own CUDA libraries.
+镜像推送到镜像仓库约 4.6 GB。宿主机只需要 NVIDIA 驱动：PyTorch 的 wheel 自带 CUDA 库。
 
-On OVHcloud AI Training, push the image to the project's registry (`ovhai registry
-list`), then start one job per analysis. The job's command replaces the image's, so give
-it whole:
+在 OVHcloud AI Training 上，先把镜像推到项目仓库（`ovhai registry list`），再为每个分析起一个 job。job 的 command 会覆盖镜像自带的，所以要写完整：
 
 ```bash
 ovhai job run --flavor l4-1-gpu --flavor-count 1 \
@@ -65,87 +55,20 @@ ovhai job run --flavor l4-1-gpu --flavor-count 1 \
     -- bash -c "cd /workspace/backend && python -m nitobad.worker --once"
 ```
 
-With `--once` the job ends after the analysis, and so does the billing. Measured once on
-an NVIDIA L4: 92 s of 60 fps video analysed in 314 s, transfers included (427 s on an RTX
-4060 laptop), after about a minute and a half to start the machine and fetch the image.
+带 `--once` 时 job 在分析结束后退出，计费也随之停止。在 NVIDIA L4 上实测一次：60 fps 的 92 秒视频用 314 秒分析完（含传输），笔记本 RTX 4060 上是 427 秒，另加约一分半的机器启动与拉镜像时间。
 
-## The protocol
+## 协议
 
-Every call is a `POST` with a JSON body under `<server>/api/worker/`, with the header
-`Authorization: Bearer <token>`.
+每个调用都是 `<server>/api/worker/` 下的 `POST`，JSON 请求体，带请求头 `Authorization: Bearer <token>`。
 
-| Path | Body | Answer |
+| 路径 | 请求体 | 返回 |
 |---|---|---|
-| `claim/` | `{"sports": ["badminton"], "version": "..."}` | `{"job": null}`, or `{"job": {...}}` now this worker's |
-| `jobs/<id>/progress/` | `{"stage": "detect", "progress": 0.4}` | also the sign of life |
-| `jobs/<id>/outputs/` | `{"name": "output.mp4", "content_type": "video/mp4"}` | `{"url", "method", "headers"}`: where to send that file |
-| `jobs/<id>/done/` | `{"outputs": [{"name", "content_type"}], "summary": {...}}` | |
-| `jobs/<id>/failed/` | `{"error": "...", "retry": true}` | |
+| `claim/` | `{"sports": ["badminton"], "version": "..."}` | `{"job": null}`，或属于本 worker 的 `{"job": {...}}` |
+| `jobs/<id>/progress/` | `{"stage": "detect", "progress": 0.4}` | 同时作为心跳 |
+| `jobs/<id>/outputs/` | `{"name": "output.mp4", "content_type": "video/mp4"}` | `{"url", "method", "headers"}`：该文件往哪传 |
+| `jobs/<id>/done/` | `{"outputs": [{"name", "content_type"}], "summary": {...}}` | — |
+| `jobs/<id>/failed/` | `{"error": "...", "retry": true}` | — |
 
-A job is `{"id", "sport", "attempt", "settings", "video": {"url", "name", "size"},
-"silence_seconds"}`. `settings` are the pipeline's `JobSettings` (`corners`, `mode`,
-`init_time`, `player_names`, `hud`, `trim`...), as in `stats.json`. `video.url` and the
-links to send results to hold their own authorisation; they may be relative to the server.
+一个 job 是 `{"id", "sport", "attempt", "settings", "video": {"url", "name", "size"}, "silence_seconds"}`。`settings` 就是流水线的 `JobSettings`（`corners`、`mode`、`init_time`、`player_names`、`hud`、`trim`……），与 `stats.json` 里一致。`video.url` 和上传结果的链接自带授权，可以是相对服务器的路径。
 
-The worker reports every few seconds (stages `detect`, `shuttle`, `track`, `render`, then
-`upload`). A worker silent for `silence_seconds` loses its job to another one; from then
-on, and when the job was deleted, every call about it answers `409` and the worker drops
-it. The results sent are `output.mp4`, `stats.json`, `tracks.npz` and `scene.npz`; the
-summary holds the few figures a server shows next to the video (players' distance and top
-speed, rallies, shots, score, and how long the run took on which device).
-
-## Football
-
-A football match is prepared before it is analysed: its composition (teams, players per
-side, referee) and the calibration of each camera, with the app ([football.md](football.md)).
-The server keeps that preparation as the match's **setup bundle** (the app's export, kind
-`setup`) and hands the match out as one job:
-
-| Field | What |
-|---|---|
-| `sport` | `"football"`: only given to a worker that claims it |
-| `videos` | every camera: `[{"camera": "cam1", "url", "name", "size"}, ...]`, named as in the match file |
-| `video` | the first camera, as for badminton |
-| `setup` | `{"url", "size"}`: the bundle of the match. An `analysis` bundle also works: only what changed is computed again |
-| `settings` | `{"lang": "fr", "minimap": false}`, both optional: the language of the steps' messages, and a top-view video per camera |
-
-The worker imports the bundle into a folder of the job's own, points each camera at the
-video downloaded for it, and runs the analysis the way the app's Analysis tab does (`sync`
-when two cameras are not lined up yet, then `detect`, `drift`, `teams`, `identify` per
-camera, `scoreboard`, `fuse`, `events`, `stats`): those are the stages it reports, after
-`download`. As a stage comes back for each camera, the `progress` sent with it is the whole
-analysis's, not the stage's. It refuses a match whose cameras are not all calibrated or were cut on the
-computer that prepared it (the cut copy stays there), and says so without a retry.
-
-It sends back `analysis.zip` (the match with everything the analysis wrote, which the
-app imports to name the players and correct the actions without analysing again),
-`match.json`, `events.json`, `heatmaps.png`, and `minimap-<camera>.mp4` when asked. The
-summary holds the score (`score_end`, team A first), each team's goals, passes and shots,
-and each player's distance and top speed.
-
-The shirt numbers are read only where the reader's weights are
-(`football numbers-train`, see [football.md](football.md)): `Dockerfile.worker` does not
-hold them yet, so its players are told apart by their looks alone.
-
-## Goalkeeper
-
-A goalkeeper session ([goalkeeper.md](goalkeeper.md)) needs no preparation: one video and what
-its owner said of it.
-
-| Field | What |
-|---|---|
-| `sport` | `"goalkeeper"`: only given to a worker that claims it |
-| `video` | `{"url", "name", "size"}`: the session's one video |
-| `settings` | all optional: `name`, `date`, `goalkeeper` (`{"name", "height_m"}`), `goal` (`{"format": "eleven"}`, `eight`, `five`, `futsal`, or `{"format": "custom", "width_m", "height_m"}`), `lang` |
-
-The worker runs the analysis the way the app does: `scan` (the sequences and the views of the
-video), `detect` (the goalkeeper and the ball, nearly all of the time) and `results`, the stages
-it reports after `download`. A goal no pitch has is refused without a retry.
-
-It sends back `analysis.zip`, the session's bundle (what was said, the sequences, what the
-detector saw, the results and a picture of each view, never the video), and `match.json`. With
-the bundle the app (`POST /api/goalkeeper/import/local`) shows the session, takes its
-corrections, marks its goal and computes the results again in seconds, without a graphics card.
-The summary holds the goalkeeper's name and the counts of the session: `actions`, `shots`,
-`saves`, `goals`, `unknown` (shots whose end was not seen), `save_rate`, `dives`,
-`distributions`, and `seconds` of video analysed.
+worker 每隔几秒上报一次（阶段：`detect`、`shuttle`、`track`、`render`，最后是 `upload`）。静默超过 `silence_seconds` 的 worker 会失去该任务，交给另一个；从那时起，以及任务被删除后，所有关于它的调用都返回 `409`，worker 丢弃该任务。上传的结果是 `output.mp4`、`stats.json`、`tracks.npz` 与 `scene.npz`；summary 里放服务器要在视频旁展示的少量数字（球员跑动距离与最高速度、回合数、球路、比分，以及在什么设备上跑了多久）。

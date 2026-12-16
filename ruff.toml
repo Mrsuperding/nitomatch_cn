@@ -1,8 +1,8 @@
-# Python lint and formatting (https://docs.astral.sh/ruff/). CI runs `ruff check .` and
-# `ruff format --check .` with the ruff version below: formatting rules change between
-# minor versions, so everyone formats with the same one (`pip install "ruff>=0.17,<0.18"`).
-# Start small: real errors and pyflakes. Widen the selection rule by rule, fixing the
-# code in the same pull request.
+# Python 的 lint 与格式化（https://docs.astral.sh/ruff/）。
+# CI 用下面这行版本跑 `ruff check .` 与 `ruff format --check .`：
+# 格式规则在小版本之间会变，所以所有人用同一个版本（`pip install "ruff>=0.17,<0.18"`）。
+# 起步从窄开始：只查真正的错误与 pyflakes。要放宽就一条一条地加，
+# 并在这同一个 PR 里把代码改到位。
 required-version = ">=0.17,<0.18"
 line-length = 120
 target-version = "py311"
@@ -10,10 +10,10 @@ extend-exclude = ["frontend", "data"]
 
 [lint]
 select = ["E4", "E7", "E9", "F"]
-# short names are fine for maths on court coordinates (l = length, w = width)
+# 球场坐标相关的数学里用短名没问题（l = 长度，w = 宽度）
 ignore = ["E741"]
 
 [format]
-# the defaults (double quotes, spaces, trailing commas kept); "auto" keeps the line endings
-# of the checkout (LF in the repository, CRLF in a Windows checkout with autocrlf)
+# 用默认值（双引号、空格、保留尾逗号）；"auto" 保留检出时的换行符
+# （仓库里是 LF；Windows 上 autocrlf 的检出是 CRLF）
 line-ending = "auto"

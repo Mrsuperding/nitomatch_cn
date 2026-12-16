@@ -43,8 +43,25 @@ def index(p):
 def test_auto(system, machine, cards, variant, wheels):
     p = plan(system, machine, cards)
     assert p.variant == variant
-    assert p.pip[:2] == ["torch", "torchvision"]
+    assert p.pip[0].startswith("torch")
+    assert p.pip[1].startswith("torchvision")
     assert index(p) == wheels
+
+
+def test_the_wheels_are_pinned_to_one_version():
+    for p in (
+        plan("Windows", "amd64", [NVIDIA]),
+        plan("Linux", "x86_64", [], "cpu"),
+        plan("Windows", "amd64", [ARC], "xpu"),
+    ):
+        assert p.pip[0] == f"torch=={install_torch.TORCH_VERSION}"
+        assert p.pip[1] == f"torchvision=={install_torch.TORCHVISION_VERSION}"
+
+
+def test_unpinned_asks_for_the_latest_wheels():
+    p = plan("Windows", "amd64", [NVIDIA], pin=False)
+    assert p.pip[:2] == ["torch", "torchvision"]
+    assert index(p) == install_torch.CUDA
 
 
 def test_amd_on_windows_gets_the_cpu_build_and_the_way_to_amd_s_own():

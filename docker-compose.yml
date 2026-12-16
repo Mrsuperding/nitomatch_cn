@@ -1,16 +1,20 @@
-# NitoMatch with Docker. Open http://localhost:8000 once it is up.
-#   NVIDIA GPU:    docker compose --profile nvidia up -d --build
-#   AMD GPU:       docker compose --profile rocm   up -d --build
-#   CPU only:      docker compose --profile cpu    up -d --build
-# Every service has its own profile, so a profile only ever starts its own image.
+# NitoMatch 的 Docker 部署。起来后打开 http://localhost:8000。
+#   NVIDIA 显卡：docker compose --profile nvidia up -d --build
+#   AMD 显卡：   docker compose --profile rocm   up -d --build
+#   仅 CPU：     docker compose --profile cpu    up -d --build
+# 每个服务有自己的 profile，一条命令只会启动对应的那个镜像。
+#
+# 权限：镜像以 UID 10001（nitomatch）运行，宿主机上的 ./data 必须让它可写：
+#   sudo chown -R 10001:10001 data      # Linux / macOS 首次运行前执行一次
+# Windows 的 Docker Desktop 走 WSL2 映射，通常不需要这一步。
 x-app: &app
   ports:
     - "8000:8000"
   volumes:
-    - ./data:/app/data          # analyses (videos, results), same folder as a direct install
-    - models:/app/backend/models  # YOLO + TrackNetV3 weights, downloaded on first start
-  # the HUD is drawn by several processes that pass the frames through shared memory
-  # (3 frames each, 75 MB with 4 at 1080p): Docker's 64 MB would hold only part of them
+    - ./data:/app/data            # 分析结果（视频、产物），与直接安装同一个目录
+    - models:/app/backend/models  # YOLO + TrackNetV3 权重，首次启动时下载
+  # HUD 由多个进程绘制，帧通过共享内存传递（每进程 3 帧，1080p 下 4 进程约 75 MB）：
+  # Docker 默认的 64 MB 只装得下一部分
   shm_size: "1gb"
   restart: unless-stopped
 
@@ -36,13 +40,16 @@ services:
       args:
         TORCH_INDEX: https://download.pytorch.org/whl/rocm7.2
     image: nitomatch:rocm
-    # AMD GPUs are passed through as devices; the host only needs the amdgpu driver. The
-    # container runs as root, so it opens them without the render and video groups.
+    # AMD 显卡以设备方式直通，宿主机只需要 amdgpu 驱动。
+    # 容器不是 root，所以要显式加入宿主机的 render 与 video 组才能打开 /dev/kfd 与 /dev/dri。
     devices:
       - /dev/kfd
       - /dev/dri
-    # AMD's docker run recipe also adds SYS_PTRACE, seccomp=unconfined and ipc: host: they
-    # are for debugging and profiling, not needed to run PyTorch on the card
+    group_add: ["render", "video"]
+    # 若 PyTorch 的 rocm 索引里没有固定的那个版本，构建时指定：
+    #   docker compose --profile rocm build --build-arg TORCH_VERSION=2.9.0
+    # AMD 官方的 docker run 示例还加了 SYS_PTRACE、seccomp=unconfined 与 ipc: host：
+    # 那些是调试与性能分析用的，跑 PyTorch 不需要。
 
   app-cpu:
     <<: *app

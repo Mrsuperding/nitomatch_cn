@@ -1,24 +1,24 @@
-name: New sport
-description: Help bring another sport to NitoMatch (tennis, padel, squash, table tennis, volleyball…)
+name: 新增运动
+description: 帮助 NitoMatch 支持另一种运动（网球、板式网球、壁球、乒乓球、排球……）
 labels: [new-sport]
 body:
   - type: markdown
     attributes:
-      value: Read docs/architecture.md first; it lists what a sport needs.
+      value: 请先读 docs/architecture.md，那里列出了一项运动需要提供什么。
   - type: input
     id: sport
     attributes:
-      label: Sport
+      label: 运动
     validations:
       required: true
   - type: textarea
     id: offer
     attributes:
-      label: What can you bring?
-      description: Videos with score sheets, ball-tracking weights or datasets, rules and coaching knowledge, code…
+      label: 你能提供什么
+      description: 带记分表的视频、球跟踪权重或数据集、规则与教练知识、代码……
     validations:
       required: true
   - type: textarea
     id: notes
     attributes:
-      label: Rules, camera setups, specifics
+      label: 规则、机位、特殊之处

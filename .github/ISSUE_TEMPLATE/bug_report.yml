@@ -1,36 +1,36 @@
-name: Bug / wrong analysis
-description: Something crashes, or the analysis is wrong (rallies, score, landings, players…)
+name: Bug / 分析结果不正确
+description: 程序崩溃，或分析结果不对（回合、比分、落点、球员……）
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks! English or French is fine. / Merci ! En français ou en anglais.
+      value: 感谢反馈！用中文描述就可以（英文、法文也可以）。
   - type: textarea
     id: what
     attributes:
-      label: What happened
-      description: What did you do, what did you expect, what did you get? Paste the error message if any.
+      label: 发生了什么
+      description: 你做了什么、期望什么、实际得到什么？有报错信息请贴上来。
     validations:
       required: true
   - type: input
     id: sport
     attributes:
-      label: Sport and format
-      placeholder: badminton doubles
+      label: 运动与赛制
+      placeholder: 羽毛球双打
   - type: textarea
     id: video
     attributes:
-      label: Video
-      description: Length, resolution and fps, camera position (behind, side, corner, height). A short clip helps if you can share it (only videos you have the right to share).
+      label: 视频情况
+      description: 时长、分辨率与帧率、机位（身后、侧面、斜角、高度）。能提供一小段视频会有很大帮助（仅限你有权分享的视频）。
   - type: input
     id: system
     attributes:
-      label: System
-      placeholder: Windows 11, RTX 4060 8 GB (or Radeon RX 7800 XT, Arc A750, Apple M3…), direct install (or Docker)
+      label: 系统
+      placeholder: Windows 11，RTX 4060 8 GB（或 Radeon RX 7800 XT、Arc A750、Apple M3…），直接安装（或 Docker）
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version
-      description: Output of `git rev-parse --short HEAD`
+      label: 版本
+      description: `git rev-parse --short HEAD` 的输出

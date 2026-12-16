@@ -1,20 +1,14 @@
-# Code of conduct
+# 行为准则
 
-NitoMatch follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+NitoMatch 遵循 [Contributor Covenant 2.1 版](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。
 
-In short: we want a welcoming community for players, coaches and developers of every
-level, background and identity.
+简言之：我们希望为各个水平、背景和身份的球员、教练与开发者提供一个友善的社区。
 
-- Be respectful and constructive, in issues, pull requests and discussions.
-- Critique code and ideas, never people.
-- No harassment, insults, discriminatory jokes, sexual content or personal attacks.
-- Do not publish other people's private information, including videos of people who did
-  not agree to it.
+- 在 Issue、Pull Request 和讨论中保持尊重与建设性。
+- 批评代码和想法，不批评人。
+- 禁止骚扰、侮辱、歧视性玩笑、性相关内容和人身攻击。
+- 不要公开他人的隐私信息，包括未经同意拍摄的他人视频。
 
-## Reporting
+## 举报
 
-Report unacceptable behaviour privately to the maintainers through GitHub
-(use "Report content" on the comment, or contact the maintainer listed in
-`.github/CODEOWNERS`). Reports are handled confidentially. Maintainers may remove
-content and warn, suspend or ban contributors who break these rules, following the
-enforcement guidelines of the Contributor Covenant.
+请通过 GitHub 私下向维护者举报不当行为（在评论上使用"举报内容"，或联系 `.github/CODEOWNERS` 中列出的维护者）。举报会被保密处理。维护者可以删除内容，并对违反规则的贡献者发出警告、暂停或封禁，处理方式参照 Contributor Covenant 的执行指南。

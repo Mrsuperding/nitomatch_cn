@@ -1,345 +1,38 @@
-# Changelog
+# 变更日志
 
-Notable changes, newest first. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
-[Semantic Versioning](https://semver.org/).
+重要变更，最新的在最前面。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
 
-### Added
+### 新增
 
-- **The goalkeeper's 3D replay.** An action of a goalkeeper session replayed in 3D in front of
-  the marked goal: the goalkeeper's body and the ball, the shooting angle, views from the camera,
-  behind the goal, the shooter's eye, the side and above; frame by frame, captures, a coach's
-  drawing over the frozen picture and a video recording, as on badminton. The goalkeeper's
-  skeleton over the video can be hidden.
-- **The goalkeeper's analysis.** A part of football with its own journey, under **Goalkeeper**:
-  one video of a goalkeeper filmed in their goal (from behind it, in the net or in front), from
-  five-a-side and futsal to the full-size goal. Dives, blocks, high balls, catches and
-  distribution are found and replayed with the goalkeeper's skeleton; each shot ends as a save or
-  a goal, in one key when the ball was not seen to the end. Measured: set position at the strike,
-  reaction, time of the dive, reach, recovery, saves by side, height and zone of the goal; with
-  the goal marked on a picture of the view, the distance off the line, the bisector of each
-  shot's angle and the goal left open. Advice comes from the session's own figures and an
-  editable knowledge base (`knowledge/goalkeeper/`). An edited video is cut back into its
-  sequences and a replay is counted once. Corrections never start the analysis again. See
-  [docs/goalkeeper.md](docs/goalkeeper.md).
-- **The worker analyses goalkeeper sessions.** A server hands one out as its video and what its
-  owner said (goal, goalkeeper's name and height); the worker sends back the session as a bundle
-  (`analysis.zip`: everything but the video) with `match.json`. The app makes a session of that
-  bundle (`POST /api/goalkeeper/import/local`) and gives one back
-  (`GET /api/goalkeeper/sessions/<session>/bundle`): corrections, the marked goal and the
-  results computed again need no graphics card. A worker takes goalkeeper sessions by default
-  (`--sports`). See "Goalkeeper" in `docs/worker.md`.
-- **`match.json` 0.9: a third sport.** `sport: "goalkeeper"`, its actions as `events`, its
-  figures under the one player, and `advice`
-  ([schema/goalkeeper.match.schema.json](schema/goalkeeper.match.schema.json)). Football and
-  badminton files are unchanged.
-- **Football: a ball in the air, placed by one camera.** One camera sees where the ball is in the
-  picture, not how far: taken on the ground, a ball 1 m up was drawn 8 to 13 m too far, and long
-  balls flew about the top view. The ball's path now tells (`ball.fly`): between two touches a
-  ball in the air has one path, and its fall, less what the air takes, says how far it is. A
-  flight of half a second or more is placed that way, with its height, its lower end on the
-  ground when that is near what the fall says; what is seen in the air and cannot be placed is
-  left out for a moment (or to a second camera) rather than drawn metres away. Checked with a
-  second camera on a five-a-side match: the balls the paths moved were 2.5 m and 1.5 m off, 0.45 m
-  and 0.3 m after; balls on the ground did not move. See "What quality to expect" in
-  `docs/football.md`.
-- **Football: videos filmed by a phone in HDR.** `football prepare` brings a picture in high
-  dynamic range (HLG, Dolby Vision, PQ) back to ordinary colours in its working copy, when ffmpeg
-  has the `zscale` filter: read as it was, the picture was pale and a shirt's colour changed with
-  the light. The video checks warn of an HDR picture, and of frame times that slip (60 frames a
-  second written as 59.98 on average: boxes five frames late after five minutes), which a copy at
-  a fixed rate puts right.
-- **Football: kits of two colours, and the people around the pitch.** The teams step tells a
-  kit of two colours from the other team's, finds the goalkeepers by the end they stay at, and
-  sets aside the bench, the coach and whoever stands in front of a camera that follows play.
-- **Football: shirt numbers written with a pen.** `football numbers-train` also draws digits the
-  ways shirts show them (a 4 open at the top, a 1 with a flag, a 7 with a hook): a kit with such
-  digits answered "no number" on big sharp views. On the 4K test its players shown under the
-  right number went from 44 % to 83 % of the time; the weights are to be made again
-  (`football numbers-train`).
-- **A football bundle imported where it is.** `POST /api/football/import/local` imports a bundle
-  already on this computer (in the data folder or a `NITOMATCH_VIDEOS` folder) as a job: an
-  analysis bundle weighs hundreds of megabytes. `videos` names each camera's video, so that the
-  folders are not searched by name (a server's storage where every video bears the same name),
-  and `match` the name it takes here.
-- **Football videos on a storage that cannot be written.** With `NITOMATCH_VIDEOS_READONLY`
-  set, the videos of the `NITOMATCH_VIDEOS` folders are still used where they are, but the
-  results and cuts of their matches stay in the data folder instead of going next to them (a
-  bucket mounted read-only, for the app run as a service).
-- **The 3D replay of an analysis made elsewhere.** The app run as a service builds the 3D
-  replay of an analysis that a worker made, from its files lent through links
-  (`POST /api/replay/lent`: `stats.json`, `scene.npz`, `tracks.npz`). They are copied once
-  under `data/lent/`, then read again for each interval; unused for 3 days, they go.
-- **The exports of an analysis made elsewhere.** The same lent files give its `match.json` and
-  its bundles for another computer (`POST /api/export/lent`, `kind`: `match`, `setup` or `results`;
-  the results without the HUD video, which the lending server already has).
-- **AMD graphics cards in Docker.** `docker compose --profile rocm up -d --build` builds an
-  image with PyTorch's ROCm build, given the card through `/dev/kfd` and `/dev/dri`: the host
-  only needs the `amdgpu` driver. Not tested by the maintainers on an AMD card yet.
-- **The right players, even with people around the court.** In the Players step, the other
-  people seen near the court are shown in dashed boxes: a click on one puts them in place of
-  a player the detection got wrong (a spectator, an umpire, a line judge); in doubles, the
-  wrong box is clicked first. The boxes shown go to the analysis (`player_boxes`, a box per
-  player on the frame at `init_time`, also taken by the HUD preview), which starts from
-  those very people; when they are not found again there, the players are picked as before.
-  The players preview now gives, for everybody seen, the side whose player they could be
-  (`side`, null when too far from the court).
-- **The app as the service of another server.** With `NITOMATCH_SERVICE_TOKEN` set, every API
-  route but the health check asks for that token, and a badminton job can be made on a video the
-  server lends through a web link (`POST /api/jobs/remote`, a new link with `PUT
-  /api/jobs/<id>/remote`): the frame, the court's lines, the 3D check, the players found on a
-  frame and the HUD preview read it where it is, a frame at a time, without copying it. A hosted
-  service can then offer the app's set-up steps in seconds on its own processor, the graphics
-  card being used for the analysis alone. Without the token nothing changes. See
-  `NITOMATCH_SERVICE_TOKEN` in `docs/install.md`.
-- **The language of a video is chosen apart from the interface's.** A French user can make a
-  video for English speakers. In badminton, the HUD's language (**Français / English**) now
-  sits at the top of the HUD step instead of at the bottom of the Style tab. In football, the
-  top view videos (the analysis' and a shared clip) get the same choice; the engine takes it as
-  `video_lang` (`POST .../analyse`, `POST .../minimap`, `minimap --lang`, and the `settings` of a
-  job handed out by a server), the language of who asks being the default.
-- **The worker analyses football too.** A server hands out a football match as the videos of its
-  cameras and the match's setup bundle (composition, calibrations, prepared with the app): the
-  worker imports the bundle, points each camera at the video it downloaded, runs the analysis the
-  way the app's Analysis tab does, and sends back the analysis bundle (to name players and correct
-  actions without analysing again) with `match.json`, `events.json` and the heat maps. A worker
-  says which sports it takes (`--sports`, every one by default); one without the football engine
-  takes badminton only. `Dockerfile.worker` now holds the football engine and its detector. See
-  "Football" in `docs/worker.md`.
-- **Football from five- to eleven-a-side, with or without a referee.** The match file says how
-  many players a team has on the pitch (`match.players_per_side`, any number from 5 to 11:
-  six-a-side indoors, 7, 8…; `teams[].size` stays the squad, substitutes included) and whether
-  there is a referee (`match.referee`; `match.referee_colour` stays their colour). The app asks
-  both when a match is made and in its composition, and asks the referee's colour only when there
-  is one. What depends on the game is in one module (`formats.py`) that every step reads: the
-  squad taken by default, the kind of pitch (small, reduced, full-size) with the marks offered at
-  calibration and its usual size, who is set aside around the pitch, a goalkeeper's place, the
-  thresholds of the actions and the players to see at a kick-off. A reduced pitch (seven to nine a
-  side) gets its own marks: areas 13 m deep, spots at 9 m, a centre circle of 6 m. The shirt
-  numbers kept per team follow the squad. A match file without these keys is analysed exactly as
-  before. Six- to nine-a-side were not measured on a video yet, and offside is not found: see
-  "From five- to eleven-a-side" and "Known limits" in `docs/football.md`.
-- **Football on a full-size pitch, first step.** One camera that follows play from one place,
-  turning and zooming, can be analysed: `football drift` measures where it looks on every frame,
-  `football calibrate` fits it from marks clicked on several frames (the marks of an 11-a-side
-  pitch: areas, penalty spots, centre circle), and the tracks follow its movement. In the app, the
-  calibration page of such a camera (a box says it follows play, or the analysis sees it) measures
-  its movement, then lets the marks and lines be clicked on several frames of the video, says what
-  is left to click, and shows the check pictures once saved. Two teams in colours of about the
-  same hue (blue against purple) are told apart by their hue.
-  Passes are not reliable there yet, and identities only where the shirt number can be read: see
-  "What quality to expect" in `docs/football.md`.
-- **Football: shirt numbers are read** on the players seen from behind and big enough in the
-  picture (100 px tall or more), and `identify` uses them like names: the same number in a team is
-  the same player. A player found by his number is shown as `#7` until he is named, and gets the
-  name of the match file when it lists that number. The reader is a small network taught on drawn
-  shirts only: `football numbers-train` makes its weights once per computer, with nothing to
-  label; without them the analysis works as before. `match.json` and the results carry `number`.
-- Football: the video check, the docs and the new-match page now recommend **1080p or more at
-  60 frames per second** (4K on a full-size pitch filmed by one camera); 720p and 25 frames per
-  second are still analysed.
-- Football: two cameras are advised at **opposite corners**, diagonally (each touchline has a
-  camera near it, a player hidden from one is seen by the other); the "Venue" tab of the advice is
-  gone, a line says a venue's own videos work as they are. The Players and Questions tabs show
-  that their first load can take about a minute.
-- Home page: the hero turns every 6 s between the badminton HUD, a football match with its
-  statistics and a football player's card, all simulated in the browser.
-- **Football (five-a-side)**, the second sport of NitoMatch, from one or more fixed cameras: a new
-  match in five steps, calibration of each camera in the browser, an analysis taken up where it
-  stopped, players named on their pictures or on the video, the questions the analysis asks,
-  results (match summary, timeline, actions, pass map, rankings, speed profile, heat maps, player
-  cards), the videos with the top view drawn live, and a report as a web page, a PDF, images, JSON
-  or spreadsheet tables. Its engine was born as NitoFoot; a match of a NitoFoot folder is brought
-  in with `football adopt`.
-- A sport switch in the top bar; "Open the app" goes to the sport used last.
-- `match.json`, a documented public format for the stats of a match, the same envelope for every
-  sport (`docs/match-format.md`, `schema/`): written by the football analysis, and given by the
-  new **Export** tab of a badminton analysis, with the same data as spreadsheet tables.
-- A match carried from one computer to another as one file, never with its videos: its preparation
-  (to analyse it on a faster machine), its results, or the whole analysis. Football: Export tab and
-  "Import a match" on its home page, or `football export` / `football import`. Badminton: Export
-  tab, and "Import" on the set-up page of the same video.
-- `NITOMATCH_VIDEOS`: folders of football videos on other disks, used where they are.
-- **Corrections beside the video, in both sports.** The actions of a football match and the rallies
-  of a badminton video are listed next to the video; the pencil of a line opens what you saw
-  there. Football: who scored, set up, shot, passed, intercepted or saved, an action that did not
-  happen, an action the analysis missed. Badminton: who won the rally, who hit each shot and which
-  shot it was, and under "Names and score" the names, the score at the start, the final score or
-  the whole score sequence. The changes wait in a bar ("3 changes to apply · about 10 s") until
-  **Recompute**: only the results are computed again, from what the analysis kept, and the video
-  is not read again (about 5 seconds for a football match, 10 to 30 seconds for a badminton video).
-- Badminton: `POST /api/jobs/{id}/correct` computes the results again with what was corrected,
-  `POST /api/jobs/{id}/render` draws the HUD video again from the results; `stats.json` says how
-  long each took (`timings`).
-- `match.json` of badminton: `reviewed` on the rallies and the shots the owner corrected, as in
-  football.
-- A worker, `python -m nitobad.worker --server <address>`: the engine asks a server for videos to
-  analyse, runs the usual pipeline and sends the results back. It only makes outgoing calls, so it
-  runs behind a home router as well as on a rented graphics card. The few HTTP calls it makes are
-  described in [docs/worker.md](docs/worker.md).
-- `Dockerfile.worker`: an image of the worker alone, model weights included, for a rented
-  graphics card that starts from nothing each time. Tried on an OVHcloud AI Training L4.
-- The racket hand of a player can be corrected in the results ("Rallies & score" tab, next to their
-  name), where the analysis took a left-hander for a right-hander or the other way round. Like a
-  corrected winner, it waits in the bar of the changes until **Recompute**: forehands and backhands
-  are computed again in seconds, without running the detection again, and the video is drawn again
-  on request (`handed`, also accepted by `POST /api/jobs/{id}/correct`).
+- **中文文档与三语界面。** README、贡献指南、安全策略、路线图、安装文档、引擎说明、数据格式等全部文档改为中文；界面文案统一维护中文、英文、法文三语。
+- **逐帧数据导出。** 结果页的**逐帧数据**按钮导出一份 XLSX（含"逐帧 / 击球 / 姿态"三张表与列说明）和三个 CSV：每一帧每位球员的位置、速度、持拍手、手腕三维坐标与手腕速度，羽毛球的位置与速度，以及该帧的击球信息。列定义见 [docs/match-format.md](docs/match-format.md)。
+- **照片自动标定球场。** 上传一张球场照片，自动给出四个角并吸附到边线，替代逐点手工点击。
+- **羽毛球轨迹与尾拖。** HUD 中绘制球的飞行轨迹与渐隐尾拖，默认开启，可在 HUD 设计器里关闭或调整长度。
+- **命令行的完整参数。** `analyse.ps1` / `analyse.sh` 支持 `--mode`、`--corners`、`--names`、`--start`、`--end`、`--final-score`、`--lang`、`--library`、`--yes`。
 
-### Changed
+### 修复
 
-- **Docker: every image now has its own profile.** `docker compose up -d --build` without
-  `--profile` starts nothing any more: use `docker compose --profile nvidia up -d --build`
-  for the NVIDIA image (the former default), `--profile rocm` for AMD or `--profile cpu`
-  (without `app-cpu` at the end any more).
-- The players are picked with their feet in the court's lines first, then those who move,
-  and the detector's confidence only after: a spectator standing right behind a baseline,
-  seen more surely than a player half turned away, is no longer taken for that player. The
-  first frame of the tracking is one where every player stands in the lines, when there is
-  one near the frame chosen. On the 12 analyses tried, the players and the frame are the
-  same as before.
-- A player the tracking lost is taken back in the court's lines (0.75 m around them), and
-  no longer on a line judge, an umpire or a spectator standing behind or beside the court:
-  somebody out there is only followed as a player who walked there. In a televised singles
-  match, the far player was being followed on a line judge for up to 12 s at a time, and in
-  a club singles on a spectator seated at the back of the hall for 22 s. The scores of the
-  five reference videos are unchanged.
-- Faster badminton analysis on a graphics card, with the same results: the frames are prepared
-  for the pose model on the graphics card (resized and padded there, not by the processor), the
-  next frames are read while the model works, the zoomed second look at the players goes by
-  batches of each half-court, the video is cut into takes while the detection runs, and the HUD of
-  the video is drawn by several processes at once (`NITOMATCH_RENDER_WORKERS`, up to 4 by
-  default). On an RTX 4060 laptop, 92 s of 1080p video at 60 frames per second: detection 150 →
-  110 s, zoomed detection 118 → 90 s, video 53 → 36 s.
-- The margin around the picture on the court step goes up to twice the picture on each side (150 %
-  and 200 % after 100 %), for a camera close to the court whose corners are far outside it.
-- The court step says which corner to click by where it is in the picture and how far it is from
-  the camera (1. bottom left, near; 2. bottom right, near; 3. top right, far; 4. top left, far)
-  instead of "Baseline A / B", and that starting with the far baseline works too.
-- Football is analysed faster on a graphics card. The frames are resized for the detector on the
-  card instead of the processor, and the clock of a score banner is first looked for during 20 s
-  at each place of a video, over 90 s only where something ticks: most videos have no banner, and
-  finding that out decoded up to seven and a half minutes of each camera. Two minutes of a match
-  filmed by two cameras, on an RTX 4060 laptop: 583 s -> 434 s (detection of the 60 fps camera
-  188 -> about 155 s, score banner 139 -> 25 s). The same score, shots and shirt number, and 21 of
-  the 23 actions at the same moment; a pass and an interception found in the first seconds, and a
-  pass followed by an interception at 59 s read as one pass of the other team.
-- One analysis runs at a time on the graphics card, whatever the sport.
-- The page of a match looks the same in both sports: the same head, the same tabs, the video (where
-  the results are checked and corrected) before the results, the export last. Football's **Video**
-  tab moved before **Results**.
-- Badminton: correcting a rally no longer draws the HUD video again by itself, which took minutes.
-  The results are computed again in seconds; the video says when it still shows the results from
-  before, and **Draw the video again** brings it up to date when you want it.
-- Football: what you correct in the Video tab is written in the match file (`known.corrections`),
-  where it was typed by hand before; a correction can now also say that an action did not happen
-  (`none`), name who intercepted or saved (`interception`, `save`), and add an action the analysis
-  did not find (`new`).
-- Install guide for Windows, for people who never used PowerShell: one `winget` command installs
-  the four requirements and accepts their licences, the project is fetched into the home folder
-  from a PowerShell opened the normal way (not as administrator), and the troubleshooting table
-  says what to do when `git` is not recognized.
-- Install guide of the website: a command longer than its box is shown whole, on several lines cut
-  between two words, where it had to be scrolled sideways.
-- The score in the HUD's top bar is a little smaller (as big as the panels' other figures), so that
-  it no longer crowds the team names on its line.
+- **手持抖动导致的回合误判。** 机位一致性判定增加平移容忍（`SHIFT_SLACK`），短暂离地阈值放宽到 0.35 s。9.3 秒的 off_air 误判消失，球员检出率从 55% 提升到 87.3%。
+- **`job not found`。** 任务不存在时返回明确的错误信息，前端提示后回到任务列表，而不是停在空白页。
+- **`ffmpeg not found in PATH`。** 启动脚本在子进程 PATH 中补齐 ffmpeg 与 Git 目录；缺失时在启动阶段直接报错并给出安装命令。
+- **部分视频中段所有标记消失。** 连续丢帧后不再整体放弃这一段球轨迹，改为插值补全，超过 1.2 s 无观测才降级为"无球"，球员标记始终保留。
+- **局域网内的手机无法访问。** 启动脚本绑定 `0.0.0.0` 并打印可访问的局域网地址；首次运行添加仅限本地子网的防火墙规则。
 
-### Fixed
+### 变更
 
-- **The goalkeeper is followed without jumps.** The path of the person followed never jumps to
-  another player: it moves at most six body sizes a second and starts again near where it was
-  after a gap, and someone in another shirt is never followed. On the futsal test video this
-  removed three goals wrongly counted (they were saves).
-- In Docker, drawing the HUD video no longer risks killing the server. The processes that
-  draw it pass the frames through shared memory, 75 MB with four of them in 1080p, where
-  Docker gives a container 64 MB: `docker-compose.yml` now gives 1 GB (`shm_size`), the
-  worker's `docker run` takes `--shm-size=1g`, and wherever the space is smaller the video
-  is drawn by fewer processes, or by the server alone.
-- The app no longer stays on "Server offline" when it is opened before the server is ready: the
-  page asks again until the server answers, `start.ps1` opens it once the server is ready (it takes
-  several seconds to load), and a video that cannot be sent says what to check instead of
-  "network error".
-- The server no longer answers every request with an error (and the app no longer shows "Server
-  offline") on an install made with OpenTelemetry 1.46.0, a library FastAPI uses: FastAPI is
-  updated to 0.165.2, which works with it.
+- 项目名统一为 `nitomatch_cn`，`git clone` 地址修正为 `https://github.com/Mrsuperding/nitomatch_cn.git`。
+- 规则改为：代码注释、提交说明与文档使用中文，界面文案必须同时维护中文、英文、法文三语。
+- 移除足球与沙滩排球相关的模型与文档，本分支只保留羽毛球。
 
-## [0.1.0-beta] - 2026-12-02
+## [0.1.0-beta] — 初版
 
-First public version of NitoMatch (badminton), as a beta: NitoMatch Beta.
+### 新增
 
-### Added
-
-- Graphics cards other than NVIDIA: the analysis runs on AMD (ROCm), Intel Arc and Apple
-  silicon as well, or on the CPU; the installer picks the PyTorch build of the card, and
-  the HUD video is encoded by the card's own encoder when it works (NVIDIA, AMD, Intel,
-  Apple). `NITOMATCH_DEVICE` forces a choice.
-- Analysis from the command line (`analyse.ps1`, `analyse.sh`): questions for what is not
-  given as an option, a window to click the court corners, results next to the video or
-  in the web app's list (`--library`).
-- Install guide: a table of the minimum and recommended requirements (system, memory,
-  graphics card, disk, software), with the computing time and the memory use measured
-  with and without a graphics card.
-- Analysis of badminton videos on your own computer: court calibration, player tracking,
-  shuttle tracking, hits, rallies, landings and 3D flights.
-- Shot types with the speed off the racket: short / long serve, smash, half smash, kill, clear, drop,
-  cut slice, reverse slice, drive, push, block, lift, net shot, spin net.
-- How every shot was played: forehand, backhand or around the head (the racket hand of each player is
-  read from the video), straight, middle or cross-court, contact height against the net tape, and the
-  height of the jump on smashes. Shown in the HUD, the rally table and the per-player statistics.
-- Who hit: two hits in a row by the same side are no longer accepted when the shuttle was watched all
-  the way and never came back from the other side (nobody can have replied in between).
-- Edited videos (a broadcast, a montage): stretches shot by another camera are left out, jump cuts
-  between rallies are found, and partners who look alike are told apart again after a cut by how tall
-  they stand.
-- Score read from the video with the rules of the game, with manual correction per rally.
-- Singles: the serve is found from the two players alone (diagonal service courts, both still for a
-  second), so points are counted even when the shuttle is hardly seen, as with a wide-angle camera
-  far from the court.
-- Hits and landings told apart by physics: a hit is a change of speed that free flight (gravity
-  and air drag) cannot explain, so the top of a lob is no longer taken for a hit; the landing
-  is read where the shuttle first touches the floor, not where it comes to rest after sliding.
-- Coaching: point explanations, team priorities, per-player posture and footwork.
-- Coaching, tactics: return of serve, who lifts first, high shuttles attacked or cleared,
-  where the server, the receiver, the defenders and the front player stand, points lost
-  within four shots; a game plan per side (the opponents' weaknesses turned into what to
-  play against them); advice for beginners, intermediate and advanced players, picked from
-  a level estimated for each player (the app can show another one).
-- Custom HUD video: themes, colours, club logo, court map with an optional rally path.
-- 3D replay of any point with a free camera and screenshots; a "?" button explains the
-  camera controls, a drawing mode adds arrows, lines, rectangles, zones and notes on the
-  frozen picture, and the sequence can be recorded as a video (MP4 or WebM).
-- 3D replay, bodies and shuttle: players are no longer flat (shoulders and hips get their
-  depth back, turned as for a player facing the net), keep a body while they are hidden,
-  and no longer jump; the shuttle flies a continuous free flight between two hits where
-  no 3D fit is reliable.
-- Tracking: a second, zoomed detection pass for players who are small in the picture or
-  were lost; partners exchanged after crossing get their names back (from their outfits);
-  feet hidden behind somebody are no longer read at the bottom of the detection box.
-- Video player: buttons and the J / K keys to jump 10 seconds back and forward.
-- HUD: a smash radar at the bottom right shows the speed of the last smash for two seconds,
-  with its hitter, a gauge and "record" for the fastest of the video (a HUD element like
-  the others, on by default).
-- Shot types: a drive cut off near the net is no longer taken for a drop. Drive or drop is
-  decided by where the shuttle would come down if nobody touched it.
-- Court corners out of the camera's view: placed in a margin around the picture, dragged past
-  its edge, nudged pixel by pixel (arrow keys, or buttons and x / y fields on a phone), with undo.
-- Out of memory: the analysis frees GPU memory between steps and after each job, retries
-  with smaller batches, and the app says what to free (on Windows, often space on the system
-  drive for the page file).
-- Cancelling an analysis: a button on its page and in the list stops an analysis that is waiting
-  or running, at any step and within seconds, and the next one starts. A cancelled analysis is
-  not an error: the steps that had finished stay cached and it can be started again as it was,
-  or deleted. An analysis that already had a result keeps it: the video and the statistics are
-  now replaced only once the new ones are complete. Deleting the analysis in progress cancels
-  it first.
-- Public website: landing page, in-browser demo, install guide, legal notice; no cookies,
-  no analytics, nothing loaded from other websites.
-- Docker image (GPU and CPU), install scripts for Windows, macOS and Linux.
-- Open-source project files: AGPL-3.0 licence, trademark policy, contribution and code
-  guidelines, roadmap.
-
-### Fixed
-
-- Website: a direct link to one of its pages (`/docs`, `/demo`, `/legal`) answers 200 on
-  GitHub Pages; the page was shown, but with the status 404.
+- 球场标定（四角 + 自动吸附边线）、YOLO 姿态检测、球员跟踪、球场图、球员卡片、速度 / 距离 / 体能、双打站位、HUD 视频。
+- 羽毛球跟踪（TrackNetV3）、击球检测、球路与回合计数、落点判定、比分解码、出拍速度、球路分类、在视频旁修正回合胜负与逐拍。
+- 三维相机标定与三维弹道拟合：未看到的落点、过网高度、最高点、真实速度。
+- HUD 设计器：主题、颜色、元素开关、布局、俱乐部名称与徽标、预设与保存。
+- 教练：每一分的解释、双方优先项与优势、球员卡片、双打轮转、打法建议、水平分级。
+- 界面：Vue 3，中文 / 英文 / 法文；四步设置向导；HUD 视频、统计、回合与比分、教练、三维回放、导出标签页。

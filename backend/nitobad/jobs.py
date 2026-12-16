@@ -55,16 +55,55 @@ def write_job(root: Path, job: dict) -> None:
     tmp.replace(path)
 
 
-def new_job(root: Path, filename: str, src_stream) -> dict:
+def _remove_tree(path: Path, tries: int = 4) -> None:
+    """删除一个任务目录。
+
+    Windows 上文件刚关闭时 `shutil.rmtree` 偶尔会报 WinError 145（"目录不是空的"）：
+    文件已经删掉、`os.rmdir` 却还看得见残留项。重试几次即可，不要让它把
+    "上传超限"这类正常的失败变成 500。
+    """
+    for attempt in range(tries):
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError:
+            if attempt == tries - 1:
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                time.sleep(0.05 * (attempt + 1))
+
+
+def new_job(root: Path, filename: str, src_stream, max_bytes: int = 0) -> dict:
     """Create a job folder from a video stream: the copy of the video, its thumbnail and
-    its record. Used by the web app (upload) and by the command line (`--library`)."""
+    its record. Used by the web app (upload) and by the command line (`--library`).
+
+    `max_bytes` caps the size of the copy (0 = no cap): the stream is written chunk by
+    chunk, so a huge upload stops as soon as it passes the limit instead of filling the
+    disk (NITOMATCH_MAX_UPLOAD_MB, see config.settings)."""
     job_id = uuid.uuid4().hex[:12]
     d = root / job_id
     d.mkdir(parents=True)
     ext = Path(filename).suffix.lower() or ".mp4"
     video = d / f"input{ext}"
+    written = 0
+    too_big = False
+    # 先把文件写完/写停、关闭，再删目录：Windows 上打开着的文件删不掉
     with open(video, "wb") as fh:
-        shutil.copyfileobj(src_stream, fh, length=4 * 1024 * 1024)
+        while True:
+            chunk = src_stream.read(4 * 1024 * 1024)
+            if not chunk:
+                break
+            written += len(chunk)
+            if max_bytes and written > max_bytes:
+                too_big = True
+                break
+            fh.write(chunk)
+    if too_big:
+        _remove_tree(d)
+        raise ValueError(f"file too large (limit {max_bytes // (1024 * 1024)} MB)")
+    if not written:
+        _remove_tree(d)
+        raise ValueError("empty file")
     return _register(root, d, filename, video, {"video": video.name})
 
 
@@ -197,8 +236,8 @@ class JobStore:
                     continue
         return sorted(jobs, key=lambda j: -j.get("created_at", 0))
 
-    def create(self, filename: str, src_stream) -> dict:
-        return new_job(self.root, filename, src_stream)
+    def create(self, filename: str, src_stream, max_bytes: int = 0) -> dict:
+        return new_job(self.root, filename, src_stream, max_bytes=max_bytes)
 
     def delete(self, job_id: str) -> bool:
         """Delete a job and its files. The job being analysed is cancelled first, and deleted

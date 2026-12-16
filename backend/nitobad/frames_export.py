@@ -22,10 +22,23 @@ import numpy as np
 from .replay import _smooth, body_3d, load_camera
 
 JOINTS = (
-    "nose", "left_eye", "right_eye", "left_ear", "right_ear",
-    "left_shoulder", "right_shoulder", "left_elbow", "right_elbow",
-    "left_wrist", "right_wrist", "left_hip", "right_hip",
-    "left_knee", "right_knee", "left_ankle", "right_ankle",
+    "nose",
+    "left_eye",
+    "right_eye",
+    "left_ear",
+    "right_ear",
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle",
 )
 L_WR, R_WR = 9, 10
 SHUTTLE_SRC = {0: "none", 1: "seen", 2: "fitted"}
@@ -166,10 +179,20 @@ def series(job_dir: Path) -> dict:
         wv = float(np.nanmax(p["wrist_v"][max(0, f - w) : f + w + 1])) if p is not None else np.nan
         hit_rows.append(
             [
-                round(f / fps, 3), f, h["rally"], h["pid"], h["shot"],
-                _num(h.get("speed_kmh") or None, 1), h.get("contact", ""), h.get("direction", ""),
-                h.get("stroke", ""), h.get("course", ""), h.get("height", ""),
-                int(bool(h.get("inferred"))), _num(wv, 2), _num(wv * 3.6, 1),
+                round(f / fps, 3),
+                f,
+                h["rally"],
+                h["pid"],
+                h["shot"],
+                _num(h.get("speed_kmh") or None, 1),
+                h.get("contact", ""),
+                h.get("direction", ""),
+                h.get("stroke", ""),
+                h.get("course", ""),
+                h.get("height", ""),
+                int(bool(h.get("inferred"))),
+                _num(wv, 2),
+                _num(wv * 3.6, 1),
             ]
         )
 
@@ -179,27 +202,67 @@ def series(job_dir: Path) -> dict:
             j = p["joints"][f]
             for k, name in enumerate(JOINTS):
                 pose_rows.append(
-                    [round(f / fps, 3), f, p["pid"], p["name"], name,
-                     _num(j[k, 0]), _num(j[k, 1]), _num(j[k, 2]), int(bool(p["seen"][f]))]
+                    [
+                        round(f / fps, 3),
+                        f,
+                        p["pid"],
+                        p["name"],
+                        name,
+                        _num(j[k, 0]),
+                        _num(j[k, 1]),
+                        _num(j[k, 2]),
+                        int(bool(p["seen"][f])),
+                    ]
                 )
 
     head = ["t_s", "frame", "rally"]
     for p in poses:
         tag = f"p{p['pid']}"
         head += [
-            f"{tag}_name", f"{tag}_x_m", f"{tag}_y_m", f"{tag}_speed_mps", f"{tag}_speed_kmh",
-            f"{tag}_racket_hand", f"{tag}_wrist_x_m", f"{tag}_wrist_y_m", f"{tag}_wrist_z_m",
-            f"{tag}_wrist_speed_mps", f"{tag}_wrist_speed_kmh", f"{tag}_seen",
+            f"{tag}_name",
+            f"{tag}_x_m",
+            f"{tag}_y_m",
+            f"{tag}_speed_mps",
+            f"{tag}_speed_kmh",
+            f"{tag}_racket_hand",
+            f"{tag}_wrist_x_m",
+            f"{tag}_wrist_y_m",
+            f"{tag}_wrist_z_m",
+            f"{tag}_wrist_speed_mps",
+            f"{tag}_wrist_speed_kmh",
+            f"{tag}_seen",
         ]
     head += [
-        "shuttle_img_x", "shuttle_img_y", "shuttle_x_m", "shuttle_y_m", "shuttle_z_m",
-        "shuttle_speed_kmh", "shuttle_source", "hit_pid", "hit_shot", "hit_speed_kmh",
+        "shuttle_img_x",
+        "shuttle_img_y",
+        "shuttle_x_m",
+        "shuttle_y_m",
+        "shuttle_z_m",
+        "shuttle_speed_kmh",
+        "shuttle_source",
+        "hit_pid",
+        "hit_shot",
+        "hit_speed_kmh",
     ]
     data = {
         "frames": (head, frames),
         "hits": (
-            ["t_s", "frame", "rally", "pid", "shot", "shuttle_speed_kmh", "contact", "direction",
-             "stroke", "course", "height", "inferred", "racket_wrist_speed_mps", "racket_wrist_speed_kmh"],
+            [
+                "t_s",
+                "frame",
+                "rally",
+                "pid",
+                "shot",
+                "shuttle_speed_kmh",
+                "contact",
+                "direction",
+                "stroke",
+                "course",
+                "height",
+                "inferred",
+                "racket_wrist_speed_mps",
+                "racket_wrist_speed_kmh",
+            ],
             hit_rows,
         ),
         "poses": (

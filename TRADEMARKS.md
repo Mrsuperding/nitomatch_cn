@@ -1,38 +1,25 @@
-# Trademark policy
+# 商标政策
 
-The **code** of NitoMatch is free software under the [GNU AGPL-3.0](LICENSE): you may
-use, study, modify and share it, including in a fork or a hosted service, within the
-terms of that licence.
+NitoMatch 的**代码**是 [GNU AGPL-3.0](LICENSE) 下的自由软件：在该许可证条款范围内，你可以使用、研究、修改和分发它，包括 fork 或用于托管服务。
 
-The **name "NitoMatch"** and the **NitoMatch logo** are not covered by that licence.
-They identify the official project and its official hosted service, run by the project's
-maintainer, so that users know what they get. This policy explains what you can do with
-them without asking.
+**"NitoMatch" 名称**与 **NitoMatch Logo** 不在该许可证范围内。它们标识官方项目及其官方托管服务（由项目维护者运营），让用户知道自己在用什么。本政策说明哪些用法无需询问。
 
-## You can, without asking
+## 无需询问即可
 
-- Say that your software or service is *"based on NitoMatch"*, *"a fork of NitoMatch"*
-  or *"compatible with NitoMatch"*, as long as it is true.
-- Use the name to talk about the project: articles, videos, talks, tutorials, courses,
-  reviews, comparisons.
-- Redistribute **unmodified** official releases under their name.
-- Use the name and logo in a link or a badge pointing to the official project.
+- 说明你的软件或服务是*"基于 NitoMatch"*、*"NitoMatch 的 fork"*或*"兼容 NitoMatch"*，前提是表述属实。
+- 用名称谈论本项目：文章、视频、演讲、教程、课程、评测、对比。
+- 原样再分发**未修改**的官方发行版，并使用其名称。
+- 在指向官方项目的链接或徽章中使用名称与 Logo。
 
-## You cannot, without written permission
+## 未经书面许可不可
 
-- Give a modified version, a fork, a product or a hosted service the name "NitoMatch"
-  or a confusingly similar name (*"NitoMatch Pro"*, *"Nito Match"*...).
-- Use the NitoMatch logo, or a similar one, for a modified version or another product.
-- Suggest that the project or its maintainer endorses, sponsors or runs your product or
-  service when it does not.
-- Register a domain name, social account or company name containing "NitoMatch" in a
-  way that could be taken for the official project.
+- 给修改版、fork、产品或托管服务起名 "NitoMatch" 或容易混淆的近似名（*"NitoMatch Pro"*、*"Nito Match"*……）。
+- 为修改版或其它产品使用 NitoMatch Logo 或近似 Logo。
+- 暗示本项目或维护者认可、赞助或运营你的产品或服务（当事实并非如此时）。
+- 注册包含 "NitoMatch" 的域名、社交账号或公司名，且可能被误认为官方项目。
 
-**Forks:** change the name and the logo, and keep the copyright and licence notices. The
-code is yours to reuse under the AGPL; the identity stays with the original project.
+**Fork 请注意：** 请改名、换 Logo，并保留版权与许可证声明。代码可以在 AGPL 下复用，项目身份仍属于原项目。
 
-## Asking for permission
+## 申请授权
 
-Open an issue or contact the maintainer through the GitHub account `nitocode`. Clubs,
-federations and events that want to show the logo next to their use of NitoMatch will
-usually get a yes.
+提 Issue，或通过 GitHub 账号 `Mrsuperding` 联系维护者。俱乐部、协会和赛事希望在展示 NitoMatch 使用情况时附带 Logo，通常都会获准。

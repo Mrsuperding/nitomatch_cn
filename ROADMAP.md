@@ -1,61 +1,56 @@
-# Roadmap
+# 路线图
 
-Where NitoMatch is going. Plans change with what users need; open an issue or a
-discussion to weigh in. Status: ✅ done · 🔧 in progress · 🔜 next · 💭 later.
+NitoMatch 接下来要做什么。计划会随用户需求调整；有想法就提 Issue 或 Discussion。状态：✅ 已完成 · 🔧 进行中 · 🔜 下一步 · 💭 以后。
 
-## ✅ Today: badminton and five-a-side football, on your own computer
+## ✅ 现在：羽毛球，在你自己的电脑上
 
-- Court calibration from 4 corners, 3D camera from the net height.
-- Players: pose (YOLO11-pose), tracking, speed, distance, energy, doubles formation.
-- Shuttle: TrackNetV3 tracking, hits, rallies, landings, 3D flights (gravity + drag).
-- Shots: short / long serve, smash, half smash, kill, clear, drop, slices, drive, push, block, lift, net shot,
-  spin net, with the speed off the racket and how each one was played (side, direction, contact height, jump).
-- Score read from the video with the rules of the game; manual correction per rally.
-- Coaching: why each point was won, priorities per team, posture and footwork per player.
-- Custom HUD video (themes, colours, club logo, court map with the rally path).
-- 3D replay of any point, free camera, screenshots.
-- Website with an in-browser demo and an install guide; Docker image.
-- Runs on NVIDIA, AMD, Intel Arc and Apple graphics, or on the CPU; analysis from the
-  command line as well as from the interface.
-- Football (five-a-side) from one or more fixed cameras: calibration from pitch marks, players
-  named once per match, several cameras fused, passes, shots, goals, interceptions and saves,
-  results, live top view on the video and a match report.
-- `match.json`, a documented export format shared by every sport, and a match carried from one
-  computer to another as one file.
+- 由四个角点标定球场，按网高还原三维相机。
+- 球员：姿态（YOLO11-pose）、跟踪、速度、距离、体能、双打站位。
+- 羽毛球：TrackNetV3 跟踪、击球、回合、落点、三维弹道（重力 + 空气阻力）。
+- 球路：发短球/发高远、杀球、点杀、扑球、高远球、吊球、劈吊、平抽、推球、挡网、挑球、放网、滚网，附带出手速度与击球方式（正反手、方向、击球点高度、是否起跳）。
+- 按羽毛球规则从视频读取比分，每一分可手工修正。
+- 教练建议：每一分为什么得失、团队优先级、每位球员的身姿与步法。
+- 可定制的 HUD 视频（主题、配色、俱乐部 Logo、带球路轨迹的球场俯视图）。
+- 任意一分的 3D 回放、自由相机、截图。
+- 中文界面、中文网页报告与中文 HUD；`match.json` 导出与整包数据迁移。
+- 运行于 NVIDIA、AMD、Intel Arc、Apple 显卡或 CPU；命令行与界面均可发起分析。
+- Docker 镜像。
 
-## 🔧 1. Open-source launch
+## 🔧 1. 中文化发布
 
-- Public repository, AGPL-3.0, trademark policy, contribution and code guidelines.
-- Website on **nitomatch.com**.
-- First tagged release, a beta (`v0.1.0-beta`, NitoMatch Beta) with a changelog.
+- 仓库定名为 `nitomatch_cn`，文档、Issue/PR 模板、提交规范全部中文化。
+- 代码注释与文档统一中文；界面与报告保持 `zh` / `en` / `fr` 三语。
+- 首个版本标签（`v0.1.0-beta`）与变更日志。
+- CI：格式、Python lint + 类型检查、后端测试、前端构建与测试。
 
-## 🔜 2. A sturdier engine, ready for more sports
+## 🔜 2. 更稳的引擎
 
-- More labelled test videos (singles, other halls and camera angles) and an accuracy
-  report run on every engine change.
-- Sturdier shot and serve detection, 3D flight fit less sensitive to where it starts.
-- Faster analysis: hardware video encoding, batched inference, 1080p as the recommended
-  input.
-- Engine split into a shared core and one module per sport
-  ([docs/architecture.md](docs/architecture.md)), Python package renamed `nitomatch`.
+- 更多带标注的测试视频（单打、不同球馆与机位），每次引擎改动都跑精度报告。
+- 更稳的击球与发球检测；三维弹道拟合对起始帧更不敏感。
+- 更快的分析：硬件编码、批量推理、以 1080p 作为推荐输入。
+- 引擎拆分为共享核心 + 每个运动一个模块（见 [docs/architecture.md](docs/architecture.md)），Python 包统一改名为 `nitomatch`。
+- 后端巨型模块拆分：`events.py`、`hud.py`、`coach.py` 按职责拆包（见任务清单）。
 
-## 💭 3. NitoMatch Cloud: analysis without a graphics card
+## 🔜 3. 使用体验
 
-For players and clubs who cannot run the analysis on their own computer:
+- **批量分析**：一次投递多个视频，排队处理并显示进度与预计剩余时间。
+- **分析模板**：把球场四角、机位、HUD 配置存为模板，下次一键复用（同一球馆尤其有用）。
+- **视频对比**：两个视频（例如前后两场比赛）并排或同步播放，对比球速、回合长度、跑动数据。
+- **PDF 报告**：一键导出可打印的比赛报告；单回合视频剪出，方便发给球员。
+- 前端拆分：`SetupView.vue`、`JobResults.vue` 拆为子组件，状态收敛到 Pinia。
 
-- account (e-mail or Google), credits bought online, video uploaded from the browser;
-- analysis on GPU servers, results in the same interface as the local app;
-- data hosted in the European Union, videos deleted automatically after a set time;
-- the same open-source engine: the service links to the source code of the version it
-  runs.
+## 💭 4. NitoMatch Cloud：没有显卡也能分析
 
-The local app stays free and complete.
+面向无法在自己电脑上跑分析的用户与俱乐部：
 
-## 💭 4. More sports
+- 账号（邮箱或 Google）、在线购买额度、浏览器上传视频；
+- GPU 服务器分析，结果在与本地应用相同的界面里呈现；
+- 数据托管在欧盟境内，视频在设定时间后自动删除；
+- 使用同一套开源引擎：服务会链接到它所运行版本的源码。
 
-Padel, tennis, table tennis, squash, then volleyball, in the order users ask for them.
-Each sport reuses the shared core and brings its ball, court and rules
-([docs/architecture.md](docs/architecture.md)).
+本地应用始终免费且功能完整。
 
-Football next: a HUD video and a demo on the website like badminton's, and the format of
-`match.json` frozen as 1.0.
+## 💭 5. 更多运动
+
+网球、乒乓球、壁球、排球，按用户需求排序。每种运动复用共享核心，各自提供球、场地与规则
+（见 [docs/architecture.md](docs/architecture.md)）。本分支（`_cn`）暂时只保留羽毛球。

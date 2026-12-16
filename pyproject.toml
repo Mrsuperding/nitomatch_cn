@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nitomatch"
+version = "0.1.0b0"
+description = "本地运行的羽毛球视频分析应用：球员跟踪、羽毛球跟踪、比分与教练建议"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Mrsuperding", email = "Mrsuperding@users.noreply.github.com" }]
+keywords = ["badminton", "computer-vision", "sports-analytics", "pytorch", "fastapi"]
+classifiers = [
+  "Intended Audience :: End Users/Desktop",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+]
+
+[project.optional-dependencies]
+# 测试只需要"轻"依赖：不涉及 torch / ultralytics，CI 因此不用装几个 GB 的轮子
+test = ["pytest>=8.3", "httpx>=0.27"]
+# 开发工具（lint / 类型检查 / 提交信息检查）
+dev = ["ruff>=0.17,<0.18", "mypy>=1.13", "pre-commit>=4.0"]
+
+[project.urls]
+Homepage = "https://github.com/Mrsuperding/nitomatch_cn"
+Issues = "https://github.com/Mrsuperding/nitomatch_cn/issues"
+
+[tool.setuptools]
+# 运行时不通过 pip 安装本项目（setup.ps1 直接装 requirements.txt），这里只声明打包范围，
+# 让 `pip install -e .` 也能用
+package-dir = { "" = "backend" }
+packages = ["nitobad", "nitomatch"]
+
+[tool.mypy]
+python_version = "3.12"
+# 渐进式：先保证"已知类型的地方不错"，再逐步加严（见 docs/development.md）
+check_untyped_defs = true
+disallow_untyped_decorators = false
+ignore_missing_imports = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+exclude = "(^|/)(data|frontend|node_modules|\\.venv)/"
+
+[[tool.mypy.overrides]]
+# 第三方库没有类型存根
+module = ["cv2.*", "ultralytics.*", "torch.*", "scipy.*", "PIL.*", "psutil.*", "yaml.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+# ruff 的配置在 ruff.toml（格式规则只跟随一个版本，见该文件的注释），此处不重复。

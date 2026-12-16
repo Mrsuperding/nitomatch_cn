@@ -1,488 +1,172 @@
-# Badminton engine: technical notes
+# 羽毛球引擎：技术说明
 
-> Detailed notes on the badminton analysis engine. Overview: [README](../README.md);
-> installation: [install.md](install.md); multi-sport organisation:
-> [architecture.md](architecture.md).
+> 引擎细节说明。概览见 [README](../README.md)，安装见 [install.md](install.md)，代码组织见 [architecture.md](architecture.md)。
 >
-> The engine code still lives in the Python package `nitobad` (`backend/nitobad/`), which
-> will become `nitomatch.sports.badminton` (see the architecture).
+> 引擎代码目前仍在 Python 包 `nitobad`（`backend/nitobad/`），计划迁移为 `nitomatch.sports.badminton`。
 
-## Features
+## 功能
 
-| Phase | Content | Status |
+| 阶段 | 内容 | 状态 |
 |---|---|---|
-| 1 — HUD & tracking | Court calibration (4 corners + automatic fit to the lines), YOLO pose detection on the GPU, badminton-specific player tracking, court map (with an optional rally path: a numbered dot per shot, an arrow following the shot in flight, then a thin line), ground rings, labels, player cards, speed / distance / energy, doubles formations, HUD video | ✅ |
-| 1b — Movement stats | Distance, speeds, sprints, front / middle / back zones, heatmap, % front-back / side-by-side | ✅ |
-| 2 — Shuttle & shots | Shuttle tracking (TrackNetV3), hit detection, shot and rally counts, landing (in / out / net), score, shuttle speed, shot type, correction of a rally's winner and of its shots beside the video | ✅ |
-| 2b — 3D flights | 3D camera calibration (corners + net tape), physical fit (gravity + drag) of every flight: unseen landings, height above the net, apex, true speed; shadow, height and predicted landing in the HUD | ✅ |
-| Custom HUD | 4-step setup wizard (court, players, HUD, analysis); HUD designer with a live preview (the real render on a frame of the video): 3 themes (e-sport, TV, minimal), colours (accent, panels, text, shuttle, players or teams), opacity, size, ~20 elements that can be switched on and off, position of the top bar, map and cards, club name and logo; ready-made presets and saved club presets | ✅ |
-| 3 — Coaching | Explanation of every point (winner, forced or unforced error, and its cause: lift too short, net shot too high, area left open, wrong formation, late start...), priorities and strengths per team, card per player (lift depth, height at the net, overhead contact, knee bend while waiting, footwork, first step, split-step, racket up), doubles rotations; reason for the point in the HUD banner | ✅ |
+| 1 — HUD 与跟踪 | 球场标定（四角 + 自动吸附到边线）、GPU 上的 YOLO 姿态检测、羽毛球专用的球员跟踪、球场图（可选的球路轨迹：每次击球一个编号圆点、跟随飞行的箭头、细线）、地面圆环、标签、球员卡片、速度/距离/体能、双打站位、HUD 视频 | ✅ |
+| 1b — 跑动统计 | 距离、速度、冲刺次数、前/中/后场区域、热区图、前后站位/左右站位占比 | ✅ |
+| 2 — 羽毛球与球路 | 羽毛球跟踪（TrackNetV3）、击球检测、球路与回合计数、落点（界内/出界/下网）、比分、出拍速度、球路类型、在视频旁修正回合胜负与每一拍 | ✅ |
+| 2b — 三维弹道 | 三维相机标定（四角 + 网带）、对每一段飞行做物理拟合（重力 + 阻力）：未看到的落点、过网高度、最高点、真实速度；HUD 中的落点阴影、高度与预测落点 | ✅ |
+| 自定义 HUD | 四步设置向导（裁剪、球场、球员、HUD/分析）；带实时预览的 HUD 设计器（在真实视频帧上渲染）：3 套主题（电竞、电视、极简）、颜色（主色、面板、文字、球、球员或队伍）、透明度、字号、约 20 个可开关元素、顶栏/球场图/卡片位置、俱乐部名称与徽标；内置预设与已保存的俱乐部预设 | ✅ |
+| 3 — 教练 | 解释每一分（制胜、被迫失误或非受迫失误及其原因：挑球太短、网前太高、空档没补、站位错误、启动太晚……）、双方优先改进项与优势、每位球员一张卡片（挑球深度、网前高度、过顶击球高度、准备时屈膝、步法、第一步、分步、举拍）、双打轮转；HUD 横幅给出这一分的原因 | ✅ |
 
-## Usage
+## 使用
 
 ```powershell
 .\start.ps1
 ```
 
-- API: <http://localhost:8000> (FastAPI, docs at `/docs`)
-- Interface: <http://localhost:5173>, then **Badminton** (<http://localhost:5173/badminton>)
+- 接口：<http://localhost:8000>（FastAPI，文档在 `/docs`）
+- 界面：<http://localhost:5173> 后进入**羽毛球**（<http://localhost:5173/badminton>）
 
-Import a video, then follow the 5-step wizard:
+导入视频后按向导走：
 
-0. **Clip** (optional): keep only the part to analyse (start and end of the match), to
-   skip the warm-up or breaks;
-1. **Court**: click the 4 corners of the court, going round it: bottom left and bottom right
-   (the baseline nearest the camera), then top right and top left (the far baseline); starting
-   with the far baseline works too, side A is then the far half; a corner the camera does not see is placed by eye in
-   the margin around the picture, then dragged or nudged pixel by pixel with the arrow keys or
-   the buttons under the picture) → **Fit to the lines** (light or dark lines, e.g.
-   the black lines of a multi-sport hall) → check that the dotted blue net (3D model)
-   follows the net tape, otherwise adjust it with the slider;
-2. **Players**: singles or doubles, **Detect the players**, player and team names. When
-   a box is on somebody else (a spectator behind a baseline, an umpire, a line judge),
-   click the right player, shown in a dashed box: they take its place (in doubles, click
-   the wrong box first). The analysis starts from the very people shown;
-3. **HUD**: start from a preset (Full, Score only, Clean, TV, Coaching) or a saved club
-   preset, then set the theme, colours, elements shown, layout, club name and logo. The
-   preview is the real HUD render on the chosen frame, with a simulated rally (shuttle in
-   flight or end of the point);
-4. **Analysis**: shuttle analysis, starting score and, when known, the final score or the
-   whole score sequence ("1-0 1-1 2-1 ..."): the analysis must then reach it or follow it
-   point by point → **Generate**.
+0. **裁剪**（可选）：只保留要分析的部分，跳过热身与暂停；
+1. **球场**：沿场地一圈点四个角——先近端底线的左下、右下，再远端底线的右上、左上（先点远端也可以，此时 A 方是远半场）。相机看不到的角落，先在画面边缘按目测放置，再用方向键或按钮逐像素微调；然后**吸附到边线**（浅色线、深色线都支持，例如多功能馆的黑色线），确认蓝色虚线网（三维模型）贴合网带，不贴合用滑块调整；
+2. **球员**：单打或双打，**检测球员**，填球员与队伍名称。框落在别人身上（底线后的观众、裁判、边裁）时，点一下以虚线框标出的正确球员，它会顶替那个框（双打里先点错的那个框）。分析就从这几个真人开始；
+3. **HUD**：从预设（完整、仅比分、简洁、电视、教练）或已保存的俱乐部预设开始，再调整主题、颜色、显示元素、布局、俱乐部名称与徽标。预览是在选定帧上的真实渲染，并带一个模拟回合（球在飞行或这一分结束）；
+4. **分析**：是否做羽毛球分析、起始比分，已知时填最终比分或完整比分序列（"1-0 1-1 2-1 …"，分析必须达到它或逐分吻合）→ **开始生成**。
 
-Analyses run one at a time, in the order they were started. **Cancel the analysis**, on
-the page of an analysis or in the list, stops one that is waiting or running, at any step
-and within seconds, and the next one starts. The steps that had finished (player
-detection, shuttle tracking) stay cached, so starting it again carries on after them. An
-analysis that already had a result shows that result again, and the settings of the
-cancelled run are offered when it is started again. Deleting the analysis in progress
-cancels it first.
+分析按启动顺序一次跑一个。在分析页或列表里**取消分析**，可让排队中或运行中的任务在任意步骤几秒内停下，下一个随即开始。已完成的步骤（球员检测、羽毛球跟踪）留在缓存里，重新开始会从这些步骤之后继续。已有结果的分析会先显示原结果，重新开始时沿用被取消那次的设置。删除进行中的分析会先取消它。
 
-What you enter is kept in the browser until the analysis starts.
+填入的内容保存在浏览器里，直到分析开始。
 
-After the analysis, the **HUD video** tab lists the rallies beside the video. Click a rally to
-watch it; its pencil corrects who won the point (or that there was no point) and, shot by
-shot, who hit and which shot it was. **Names and score**, in the same column, changes the
-names, the score at the start, the final score or the whole score sequence. The winner of a
-rally can also be changed in the **Rallies & score** tab. The changes wait in a bar ("2
-changes to apply · about 11 s") and are kept in the browser until **Recompute**: the score,
-the statistics, the coaching and the 3D replay are computed again from the detections kept
-aside (players and shuttle), without reading the video, in seconds where the analysis took
-minutes. The HUD video is not drawn again by itself: a line above it says when it still
-shows the results from before, and **Draw the video again** brings it up to date while the
-results stay on screen (more corrections can be prepared meanwhile). Computing
-an old analysis again applies the rules of the version installed: results can change beyond
-what was corrected.
+分析结束后，**HUD 视频**标签在视频旁列出所有回合。点回合即可观看；铅笔图标可修正这一分归谁（或这一分不存在），以及逐拍修正谁击球、是什么球路。同一列的**姓名与比分**可改姓名、起始比分、最终比分或完整比分序列。回合胜负也可以在**回合与比分**标签改。所有改动先攒在一条栏里（"2 处改动待应用 · 约 11 秒"），点**重新计算**后才生效：比分、统计、教练建议与三维回放都从保留的检测结果（球员与球）重算，**不重新读视频**，几分钟的分析几秒就能算完。HUD 视频不会自动重绘：上方会提示它仍是旧结果，点**重新绘制视频**在保留结果的同时更新画面（期间可以继续准备新的改动）。
 
-The **Coaching** tab gives each team's priorities, the explanation of every point and a
-card per player; every tip links to the moments of the video it is based on (▶).
+旧分析重新计算会套用当前安装版本的规则，结果可能超出你所修正的范围。
 
-### Command line
+**教练**标签给出双方优先项、每一分的解释和每位球员的卡片；每条建议都能点 ▶ 跳到对应的视频时刻。
 
-`analyse.ps1` / `analyse.sh` run the engine without the interface
-(`backend/nitobad/cli.py`): what is not given as an option is asked, and the court corners
-are clicked in a window (typed on a machine without a screen). The options are listed in
-[install.md](install.md#command-line).
+### 命令行
+
+`analyse.ps1` / `analyse.sh` 不打开界面直接跑引擎（`backend/nitobad/cli.py`）：没给的参数会提问，球场四角在弹窗里点（无屏幕机器上改为输入坐标）。参数列表见 [install.md](install.md#命令行)。
 
 ```powershell
 .\analyse.ps1 C:\videos\match.mp4 --mode doubles --init-time 10 --final-score 21-15
 ```
 
-`--library` writes the analysis as a job of the web app (`data/jobs/<id>/`), so that the
-rallies can be corrected and the 3D replay opened there.
+`--library` 把结果写成 Web 应用的任务（`data/jobs/<id>/`），这样可以在界面里修正回合、打开三维回放。
 
-## Engine modules
+## 引擎模块
 
 ```
 backend/nitobad/
-  court.py         BWF court model + image <-> metres homography
-  court_detect.py  fit of the corners to the painted lines (top-hat + local search)
-  detect.py        YOLO pose (GPU), ground contact point, colour descriptor
-  tracker.py       offline tracking: N fixed players per side, nobody crosses the net,
-                   Hungarian assignment (ground distance + appearance), forward/backward passes,
-                   then partners exchanged by the tracker get their names back (outfits, Viterbi)
-  analysis.py      track cleaning (jumps, outliers), speeds, energy, zones,
-                   doubles formations, stats JSON
-  shuttle.py       TrackNetV3 (median background + 8-frame windows, temporal ensemble, InpaintNet)
-  camera.py        3D camera: focal length (homography, then net tape), pose (planar PnP)
-  trajectory.py    shuttle flights in 3D: gravity + drag, batched Levenberg-Marquardt
-  events.py        hits, rallies, landings, points, score, shot speed and type
-  scoring.py       whole-match score decoding with the rules of the game
-  coach.py         coaching: point explanations, posture, movement, rotations
-  tactics.py       coaching, the choices: return of serve, who lifts first, high shuttles,
-                   positions, game plan against the other side, level of each player
-  replay.py        3D replay scene (players and shuttle in metres)
-  hud.py           HUD render (OpenCV + Pillow text sprites): themes, colours, elements, logo
-  hud_preview.py   live HUD preview: real render on a frame, simulated rally
-  pipeline.py      detection -> shuttle -> tracking (+ zoomed detection of small or lost
-                   players) -> events -> render (ffmpeg)
-  jobs.py, api.py  job queue (one analysis at a time, cancellable) + REST API
-  cancel.py        cancelling an analysis: a token set by the queue, checkpoints in the long loops
-  outputs.py       result files written under temporary names, put in place together at the end
-frontend/          Vue 3 + Vite + vue-i18n (FR/EN)
-knowledge/         badminton knowledge base (shots, positioning, posture, thresholds and
-                   FR/EN coaching texts in coaching.yaml, editable)
+  court.py         BWF 球场模型 + 图像↔米制单应
+  court_detect.py  四角吸附到画出的边线（top-hat + 局部搜索）
+  detect.py        YOLO 姿态（GPU）、地面接触点、颜色描述子
+  tracker.py       离线跟踪：每方固定人数、不跨网、匈牙利匹配（地面距离 + 外观）、
+                   前后向两遍，最后按服装把被交换的搭档名字换回来（Viterbi）
+  analysis.py      轨迹清洗（跳变、离群）、速度、体能、区域、双打站位、stats JSON
+  shuttle.py       TrackNetV3（中值背景 + 8 帧窗口、时序集成、InpaintNet）
+  camera.py        三维相机：焦距（单应，再用网带修正）、位姿（平面 PnP）
+  trajectory.py    三维弹道：重力 + 阻力，批量 Levenberg-Marquardt
+  events.py        击球、回合、落点、得分、比分、出拍速度与球路类型
+  scoring.py       按比赛规则解码全场比分
+  coach.py         教练：每一分的解释、姿态、跑动、轮转
+  tactics.py       战术：接发球选择、谁先挑高、高球处理、站位、针对对手的打法、球员水平
+  replay.py        三维回放场景（球员与球均为米制）
+  hud.py           HUD 渲染（OpenCV + Pillow 文字精灵）：主题、颜色、元素、徽标
+  hud_preview.py   实时 HUD 预览：在某一帧上真实渲染，模拟一个回合
+  pipeline.py      检测 → 羽毛球 → 跟踪（含小球员/丢球员的放大检测）→ 事件 → 渲染（ffmpeg）
+  jobs.py, api.py  任务队列（一次一个、可取消）+ REST 接口
+  cancel.py        取消：队列设令牌，长循环里埋检查点
+  outputs.py       结果文件先写临时名，结束时统一落盘
+frontend/          Vue 3 + Vite + vue-i18n（zh/en/fr）
+knowledge/         羽毛球知识库（球路、站位、姿态、阈值与三语教练文案 coaching.yaml，可直接编辑）
 ```
 
-### Technical points
+### 技术要点
 
-- **Corrections** (`jobs.py`, `pipeline.py`, `events.py`): `POST /api/jobs/{id}/correct` takes
-  only what the owner can say after the analysis (`rally_overrides`, `hit_overrides`, names,
-  score at the start, final score, score sequence) and runs the pipeline with `render=False`:
-  detections and shuttle come from their caches, events, statistics, coaching and replay are
-  computed again, and `output.mp4` is kept as it is. The job remembers the settings its video
-  was drawn with (`video_settings`) and is `video_stale` when they differ from the settings of
-  its results; `POST /api/jobs/{id}/render` draws the video again (`redraw` on the job: the
-  interface keeps the results on screen while it draws). A correction that fails or
-  is cancelled leaves the previous results and their settings (`correct_error` says why).
-  `hit_overrides` is keyed by the frame of the hit (`{"1234": {"shot": "push", "pid": 2}}`) and
-  applied after the rules have named the shots; such a hit is `reviewed` in `stats.json` and in
-  `match.json`. `stats.timings` (`analyse_s`, `from_cache`, `render_s`) is what the interface
-  uses to announce how long the next correction will take.
-- **Cancelling** (`cancel.py`, `jobs.py`): nothing is interrupted from outside. The queue
-  sets the token of the running job; the loops over the frames (detection, shuttle,
-  takes, zoomed detection, render), the score decoding and the 3D fits call
-  `checkpoint()`, which raises `Cancelled`, and the analysis unwinds through its `finally`
-  blocks (ffmpeg stopped, video files closed, GPU cache given back). The token is declared
-  around the run by the worker thread rather than passed down every signature: the score
-  decoding, the longest step that is not a frame loop (about 100 s for 20 minutes of
-  video), sits many calls below the pipeline. `POST /api/jobs/{id}/cancel` answers at
-  once: the job is `cancelling` until the pipeline has stopped, then `cancelled`, or `done`
-  again with its previous result. That result is whole because `stats.json`, `tracks.npz`,
-  `scene.npz` and `output.mp4` are written under temporary names and renamed together once
-  the video is complete (`outputs.py`). An analysis started from the command line with
-  `--library` runs in another program: the app answers 409 to a cancel or a delete of it,
-  and Ctrl+C in its terminal stops it, without leaving half a result either.
-- **Corner order**: the 4 corners can be clicked in either direction. Clicked the other
-  way round, they gave a mirrored court (left and right swapped on the HUD map and in the
-  3D replay, 3D camera "flipped"): seen from a camera above the floor, a proper court
-  frame turns clockwise in the image, and `Court` swaps the two corners of each baseline
-  when it does not. Players keep the numbering seen when the names were entered (left to
-  right in the click order), so every name stays on the right player.
-- **Ground position**: a player's position = their ankles projected through the court
-  homography. When a player jumps (smash), the feet leave the floor: these short dips of
-  the vertical coordinate are removed (morphological closing), then the speed is capped
-  at 6.5 m/s.
-- **Player identity**: the number of players and their side of the net are known;
-  assignment is done frame by frame with a distance + shirt/shorts colour cost, starting
-  from a reference frame where everyone is visible. On that frame, the people with their
-  feet in the court's lines are taken first, then those who move (half a second before
-  and after), and the detector's confidence only comes after: a spectator standing
-  right behind a baseline is often seen more surely than a player. The players chosen in
-  the setup (`player_boxes`) win over all that. During the tracking, somebody standing
-  more than 0.75 m outside the lines (`TrackerConfig.play_margin`) is only followed as a
-  player who walked there: a player lost for more than a quarter of a second is taken
-  back in the lines, never on a line judge, an umpire or a spectator standing nearby.
-- **Hits**: a sudden change of direction of the shuttle (including on both sides of a
-  short occlusion at contact) within racket reach of a player; the shuttle's direction of
-  travel (towards side A or B) separates players who overlap on the image; two hits in a
-  row by the same side imply an unseen hit by the other side, which is deduced ("?").
-- **Landing and point**: a still shuttle that nobody holds is on the floor, so its
-  projection through the homography gives the exact position: in, out or net (shuttle
-  fallen back on the hitter's side). When the landing is not seen (or only computed
-  without certainty), the point goes to the side that serves the next rally (rally-point
-  scoring: the winner serves); for the last rally of the video, to the last hitter,
-  marked "estimated".
-- **Point attribution** (`scoring.py`): the whole match is decoded at once (dynamic
-  programming, most likely sequence of points) with the rules of the game. The winner of
-  a point serves the next one. The server serves from their right court when their score
-  is even, from the left when it is odd, and the receiver stands in the diagonal court
-  (so also "their" right or left). The court is read from the position of each front
-  player relative to their partner behind them, at the moment everyone stands still
-  before the serve.
-  - In doubles, the rotation is an independent check: the two players of a side only
-    swap courts when their side scores on its own serve, so who is on the right at each
-    serve reveals a point that was missed or counted twice (a spontaneous swap, common
-    among recreational players, stays possible but costs a lot).
-  - Serve setups (one player near the short service line, the partner behind on at least
-    one side, everyone still) are read from player positions alone: they confirm that a
-    short rally is a real point (when it comes long enough after the previous one) and
-    reveal points whose shuttle was never seen.
-  - In singles the setup has its own rule: the receiver waits in the middle of the court
-    (up to 5.6 m from the net), the two players stand on either side of the centre line
-    (diagonal service courts) and both are still for a full second; the setup ends when
-    one of them moves off, at the serve. Somebody picking up the shuttle while the other
-    one waits is no longer taken for a setup. Such a setup is almost always a serve, so
-    it counts as a likely point even when no shuttle is seen after it, a rally that
-    starts at one is almost surely a point, and one seen while a rally is said to go on
-    means that rally was over. A first hit seen more than 1.2 s after the serve says
-    nothing about who served (shots were missed before it).
-  - The server is also recognised by the shuttle in hand: the shuttle detected against
-    the wrist of a front player just before the first hit (27 right, 0 wrong, 7 with no
-    clue out of 34 serves); it is often the only sign of the serve when the hit itself
-    goes unnoticed. Hand height (receiver with the racket up, server with the hands at the
-    waist) only separates server and receiver for players seen from the front: it is not
-    used.
-  - Other inputs: end-of-rally clues (landing seen, 3D flight), the probability that a
-    short rally is a real point or the shuttle sent back to the server (which then goes to
-    the winning side), points missed entirely, the end of a game at 21 (30 at most; a game
-    cannot end on a point followed by a real rally less than 30 s later, since players
-    rest and change ends between games), an unknown starting score when the video starts
-    mid-game and, optionally, the final score or the full sequence given by the user.
-  - A long rally (3 hits or more) after a serve setup is almost certainly a point:
-    dropping it costs a lot, which stops the decoder from "repairing" a misread winner by
-    erasing two points that were seen correctly.
-  - On 8 min of doubles with the real sequence (37 points): with nothing given, 1
-    difference from the real sequence, on the last point (14 with the former local rule);
-    with the final score, 0; with the sequence, 0. The last point of a video has no next
-    serve to confirm it: giving the final score removes that doubt.
-  - On two games of singles between beginners, filmed with a wide-angle camera in a corner
-    (the shuttle seen on less than 20 % of the frames, many points over in two shots) and
-    watched serve by serve (37 points): with nothing given, 36 points found, none in
-    excess, 32 winners right, scores 15-3 (real 15-3) and 14-4 (real 15-4). With the setup
-    rule of doubles: 20 points found, 3 in excess, 13 winners right, scores 4-3 and 14-2.
-    The service court read from the players was right for 36 of the 37 serves (the players
-    served once from the wrong court).
-- **Robustness**: two analyses of the same video (the original, and a cut and re-encoded
-  copy) give shuttle tracks that differ on 2 to 3 % of the frames, enough to make short
-  rallies disappear. Tested on those two tracks and 22 noisy copies (2 to 6 % of the
-  shuttle frames removed at random): with nothing given, 1.1 differences on average and 1
-  in 23 cases out of 24 (before: 2.4 on average, up to 7); with the final score, 0 in all
-  24 cases.
-- **Sound is not used** for the score: in a hall where several courts play at the same
-  time, the phone microphone hears about 60 % of our hits, but during our rallies only
-  ~30 % of the "taps" heard come from our court, and their loudness does not separate
-  them (measured on 2 min, stereo audio track of a phone). It could help on a court
-  alone, or with a microphone placed near the court.
-- **Other courts**: a piece of shuttle track is only kept if it passes within racket
-  reach of one of our players (or starts or ends there), stops on the floor of our court,
-  or extends a piece already kept; shuttles from neighbouring courts are ignored, and the
-  HUD reticle only shows during our rallies. Only the players on our court are tracked.
-- **Shuttle speed**: with quadratic drag (terminal speed ≈ 6.7 m/s),
-  x(t) = L·ln(1 + v₀t/L), L = v∞²/g ≈ 4.6 m. The distance flown between two hits and the
-  flight time give v₀ = L(e^(d/L) − 1)/t.
-- **3D camera**: the ground homography gives the focal length (orthogonal rotations,
-  principal point at the image centre); it is refined by searching for the focal length
-  whose projected net top (1.55 m at the posts, 1.524 m at the centre) falls on the white
-  tape of the median background image. Pose by planar PnP on the 4 corners.
-- **3D flights**: between two hits, the shuttle only undergoes gravity and quadratic drag
-  (a = g − |v| v / L). The 6 parameters of a flight (start position and velocity) are
-  fitted so that its projection matches the 2D detections, with soft priors: start within
-  racket reach of the hitter (height by contact type, < 1.15 m on a serve) and arrival
-  towards the receiver. Gravity gives the scale, so the depth, even with a single camera
-  (as in MonoTrack). Exact integration by splitting (drag then gravity), error < 2 mm; all
-  initialisations are optimised in one numpy batch (~70 ms per flight). A flight is only
-  used when reliable (enough observations, error ≤ 6 px, consistent start).
-- **Unseen landing**: the last shot is extended to the floor (including a second fit that
-  starts from the first observation, insensitive to the exact time of the hit). It is
-  only used when its descent was seen low enough (≤ 1.2 m): passing under the tape = net,
-  otherwise in / out from the lines.
-- **Shot types shown**: short serve, long serve ("serve" when the length is not known),
-  smash, half smash, kill, clear, drop, cut slice, reverse slice, drive, push, block, lift,
-  net shot, spin net. The rules find the stroke (`Hit.shot`, the `detail` field, which the
-  coaching reasons on); four finer names are read on top of it (`Hit.variant`,
-  `EventAnalyzer._variants`) and shown instead: a **half smash** is a smash below 70 % of
-  the speed of the player's two fastest ones (or below 150 km/h); a **slice** is a drop
-  sent cross-court from the forehand side, a **reverse slice** one sent cross-court around
-  the head; a **spin net** is a straight net shot that would fall within 1.3 m of the net.
-  Nothing sees the racket face or the spin of the shuttle: slices and spin nets are named
-  from the flight (a drop only goes cross-court when the strings cut across the shuttle; a
-  net shot that tight is brushed). The six families (smash, drop, lift, drive, the two
-  serves) remain for the smash radar and the smash speeds (`Hit.kind`).
-- **How a shot was played** (empty when the picture does not tell):
-  - *racket hand* of each player: the wrist nearest to the shuttle on their hits, right
-    unless the left one clearly wins (at least 4 hits and 1.5 times the right ones);
-  - *side of the stroke* (forehand, backhand, around the head): where the shuttle is
-    against the hitter's body, for a player facing the net. One camera pins the shuttle
-    down across its line of sight only, so this is read where the viewing ray passes the
-    player when the camera looks along the court (behind a baseline), else from the fitted
-    3D flight, else not given. Above the head on the other side: around the head, or a
-    backhand when the shoulders are seen the other way round (back to the net);
-  - *course*: straight (under 1.3 m across the court from where it was hit to where it was
-    taken or landed), middle (ends within 0.8 m of the centre line) or cross;
-  - *contact height* against the net tape: high (1.5 m and more), mid, low (under 1 m), very
-    low (under 0.5 m), from the 3D flight or the viewing ray at the player;
-  - *jump* on overhead strokes: the lower ankle against an ankle standing where the player
-    is on the floor (15 cm at least).
-- **Edited videos** (`takes.py`): the analysis assumes one fixed camera filming play as it
-  happened. A frame that no longer looks like the background of the video (correlation
-  under 0.85 at 160 x 90) is another camera: nothing is detected or drawn there. A jump cut
-  of the main camera is a frame that changes four times more than its neighbours while at
-  least half of the players are somewhere else from one frame to the next. The video is
-  then a list of takes; tracking and the rally rules run on a timeline with a 35 s pause
-  between two takes (nobody on the court, no shuttle), and the results go back to the
-  frames of the video. Partners are told apart again after each cut by how tall they stand
-  (shoulders above the ankles, in metres), when they clearly differ in the take where
-  they were named. Limits: a highlights edit skips rallies, so the score cannot be
-  followed from the serves; a change of ends between games is not handled (analyse each
-  game on its own).
-- **Speed off the racket**: from the 3D flight when reliable, otherwise from the distance
-  to the next hit and the flight time with the drag law (compared with 3D flights: mean
-  error ~23 km/h, correlation 0.88), otherwise from the distance flown during the first
-  ~0.25 s (less accurate: ~40 km/h). It is shown in the HUD on every shot.
-- **Smash or drop**: no single cue is enough (a smash sent deep takes as long as a drop),
-  so they vote: speed off the racket (counted twice when it comes from a reliable 3D
-  flight; smash above 140 km/h, drop under 110), flight time (smash returned in 0.3 to
-  0.5 s, drop in 0.7 to 1 s), speed at the end of the flight before the return (a smash
-  still flies fast, a drop arrives at the shuttle's terminal speed, ~24 km/h), direction
-  (a smash always goes down, a drop flat or slightly up) and arch (a drop rises a few
-  centimetres before falling). A clear leaves the racket fast too, but upwards.
-- **Who hit**: the hitters of a rally are chosen together (dynamic programming): every
-  hit goes to the best player of one side within racket reach (image distance and
-  direction of the shuttle), or is dropped as a false detection; two hits in a row by the
-  same side imply an unseen shot by the other side, which needs the time of two flights:
-  impossible under 0.8 s, unlikely under 1.2 s. A near player and a far player
-  overlapping on the image therefore no longer make a player "reply" to their partner
-  (unseen hits invented on the test video: 25 → 9). An unseen shot also needs a shuttle
-  that was sent back: when the shuttle was watched all the way between the two hits
-  (85 % of the frames, no gap over 0.25 s) and only travelled away from that side, nobody
-  replied (`_never_came_back`), so the two hits cannot both be that side's: one goes to
-  the other side or is dropped. A lob seen from behind a baseline comes "back" on the
-  image by itself, so this only says "cannot tell" more often there.
-- **Short or long serve**: the height of the flight when measured (under 2.4 m: short),
-  otherwise how the receiver moves between the serve and the return: on a long serve
-  they step back a metre or more to take it overhead, on a short one they stay or move
-  towards the net. Points whose shuttle was never seen (only the serve setup) still show
-  the serve.
-- **Shot type** (`events.py`, taxonomy in `knowledge/shots.yaml`): the shuttle's path
-  separates shots best, read **in 3D** rather than on the image (on the image, a shuttle
-  coming towards the camera goes down even when it rises, and the other way round: this
-  caused most errors). The fitted 3D flight when reliable, otherwise the 2D track placed
-  on the vertical plane of the shot (from the hitter to where it goes) gives the launch
-  angle, the contact height and the highest point; then come the flight time to the next
-  hit, the speed, the depth reached, the previous shot and the posture (racket hand, the
-  one closest to the shuttle, above the head). Rules: smash = fast (≤ 0.6 s) and down;
-  fast and flat from below 2.2 m = drive; drop = down, slower. Between a drive and a drop,
-  what counts is where the shuttle would come down if nobody touched it (the free flight
-  from the measured launch): a drop falls in the forecourt, a drive carries 3.5 m or more
-  past the net, even when the player in front cuts it off near the net (a return of serve
-  hit flat at 130 km/h and intercepted 2.6 m from the net is a drive); clear = rises at least
-  0.8 m above the racket and to 3 m or more; lift = goes high (2.6 m and more) or deep;
-  net shot = stays low towards the front; block = soft reply to an attack (smash, fast
-  drop) towards the front, or a winning reply to a smash; short or long serve from the
-  flight height (2.4 m), otherwise from the return (a long serve is taken overhead).
-- **Serve**: the server is the one given by the rules (the winner of the previous point).
-  When the first shot seen belongs to the other side, the serve was not seen (shuttle
-  hidden by the net, too small at the back): it is added on the front player of the
-  serving side, and the first shot seen becomes the return of serve again. Unseen shots
-  (deduced from the alternation of sides) get the most likely type given the shot before
-  and the return (between a lift and a low return at the net: a drop). On the test video,
-  reviewed shot by shot over 7 points (49 shots): 47 right (24 before); on a second
-  analysis of the same video, 43 (24 before), including 3 shots the hit detection did
-  not see.
-- **Coaching**: explainable rule engine (`coach.py`), thresholds and texts in
-  `knowledge/coaching.yaml`, read again on every analysis. A point = the decisive shot
-  (winner; forced error if the previous shot was an attack, a fast shuttle or the player
-  was hitting on the run; otherwise unforced error), then what made it possible: lift
-  taken too close to the net, net shot or serve too high (3D flight), nearest defender
-  more than 1.2 m from the landing, pair front / back against the smash, nobody at the
-  net, late start; and how the rally started: return of serve lifted or missed, a high
-  shuttle cleared instead of attacked, a shuttle landing between the two partners.
-- **Tactics** (`tactics.py`): the choices rather than the execution, counted situation
-  by situation so that they speak on a short video too. Start of the rally: where the
-  server and the receiver stand (doubles: metres behind the short service line), returns
-  of a low serve lifted, points won on serve, points lost within four shots. Initiative:
-  which side lifts first and what it costs, high shuttles attacked or cleared. Placement:
-  drops taken too far from the net, cross-court smashes, how high the shuttle is taken in
-  the front court. Doubles: depth of the defenders facing a smash, depth of the front
-  player while the partner attacks, one partner receiving most shots.
-- **Game plan**: every tip of a side has its mirror for the other side (`exploit` in
-  `coaching.yaml`): "your lifts are short" becomes "make this player lift". The three
-  strongest ones, one per theme, plus one own strength to use, make each side's plan.
-- **Levels**: every advice exists for beginners, intermediate and advanced players. The
-  level of each player is estimated from the measures that are solid on an ordinary video
-  (smash speed, overhead contact height, lift depth, share of lifts, returns of serve,
-  high shuttles attacked, unforced errors, knee bend), and picks the advice shown; the
-  app can show another level. Tips of the same theme are not repeated in a side's three
-  priorities.
-- **Posture**: measured around the opponent's hit from the skeleton. Knee bend = how
-  much the hips are lowered relative to the player's standing height, **in metres thanks
-  to the 3D camera**: a knee angle measured on the image is distorted by perspective (a
-  player seen from behind looks straight-legged). Stance width = real distance between
-  the ankles on the floor (homography). Racket up = wrist above the top of the torso.
-- **Small or lost players**: the first detection pass sees the whole picture scaled to
-  the detector's input; players far from the camera (the far pair of a video shot from the
-  side, a wide-angle camera) come out a few dozen pixels high. A second pass zooms on the
-  half court whose players are small (every frame) or were lost (those frames): on a
-  side-view test video the far pair went from 54 % and 69 % of the frames seen to 94 %,
-  the longest gap from 7.7 s to 1.3 s. Cached in `detections_zoom.pkl`.
-- **Who is who**: the frame-by-frame tracker follows positions and can exchange two
-  partners who cross. A last pass learns each partner's outfit (colour histograms where
-  both are clearly apart) and decodes the most likely "straight / swapped" sequence over
-  the whole video, changing only where the partners meet or one of them was lost. On that
-  test video the far pair had their names exchanged during 20 s out of 92.
-- **Hidden feet**: when no ankle is seen (legs behind a partner, an opponent or the net)
-  the foot point is worked out from the knees or the torso instead of the bottom of the
-  box, and ignored altogether when the feet are seen again within 2 s. The jump filter
-  covers 0.6 s (a jump smash).
-- **Player speed and distance**: computed on a steadied position (smoothed over 1 s while
-  the player is nearly still, over 0.3 s as soon as they move), with 0 km/h under
-  0.25 m/s: a player waiting in place no longer shows 1 to 4 km/h of foot-detection
-  noise, and the HUD (rings, labels, map) no longer shakes. The rally analysis keeps the
-  more reactive position.
-- **Energy**: a video-game gauge computed from the movement load (drops while running,
-  recovers at rest), not a physiological measurement.
-- **3D replay** (`replay.py`, "3D replay" tab): for a chosen interval (a point, or any
-  moment of 90 s at most), everything the analysis knows, in metres.
-  - Players: ground position (homography) and skeleton lifted to 3D by placing every
-    keypoint on the vertical plane facing the camera through the player's feet. That is
-    faithful from the camera but flat, so joints are then moved along their own viewing
-    ray (the picture seen from the camera does not change): the part of the shoulders
-    and hips seen edge-on goes in depth, turned as for a player facing the net, and a
-    foot on the floor goes where the floor is when the camera looks down enough. Keypoints
-    that jump for a frame are dropped, limbs exchanged left / right put back, the pose is
-    smoothed (arms less than the rest) and blended across the moments where the player
-    was not detected: a body on every frame. A 3D pose model would be needed to do better.
-  - Shuttle: the reliable 3D flights (gravity + drag); elsewhere the free flight, with
-    the same physics, that leaves the hitter's contact point and reaches the next contact
-    or the landing in the time measured between the two. Not measured, but continuous and
-    plausible; the 2D detection placed on a vertical plane, used before, zigzagged.
-  - What the replay needs from the tracking (see below): the right name on each partner,
-    players seen even when small, feet not guessed from a box cut by another player.
-  - Computed once at the end of the analysis into `scene.npz` (camera + 3D shuttle); for
-    an older analysis it is rebuilt from the caches on the first request (~20 s), without
-    touching the results.
-  - three.js render in the browser: original camera, TV, side and top views, free camera,
-    frame by frame, PNG captures with a caption.
+- **修正**（`jobs.py`、`pipeline.py`、`events.py`）：`POST /api/jobs/{id}/correct` 只接受分析之后人能提供的信息（`rally_overrides`、`hit_overrides`、姓名、起始比分、最终比分、比分序列），并以 `render=False` 重跑：检测与羽毛球来自缓存，事件、统计、教练与回放重算，`output.mp4` 原样保留。任务记住视频是用哪套设置绘制的（`video_settings`），与结果设置不一致时 `video_stale` 为真；`POST /api/jobs/{id}/render` 重绘视频（`redraw`）。修正失败或被取消时保留原结果与原设置（原因在 `correct_error`）。`hit_overrides` 以击球帧号为键（`{"1234": {"shot": "push", "pid": 2}}`），在规则命名之后应用，这类击球在 `stats.json` 与 `match.json` 里标记为 `reviewed`。`stats.timings`（`analyse_s`、`from_cache`、`render_s`）供界面预估下一次修正的耗时。
+- **取消**（`cancel.py`、`jobs.py`）：外部不打断任何东西。队列给运行中的任务设令牌，逐帧循环（检测、羽毛球、回合切分、放大检测、渲染）、比分解码与三维拟合调用 `checkpoint()`，抛出 `Cancelled`，分析沿 `finally` 回卷（停 ffmpeg、关视频、归还显存）。令牌由工作线程在运行期声明，而不是逐层传参——比分解码是非逐帧步骤里最长的一段（20 分钟视频约 100 秒），调用栈很深。`POST /api/jobs/{id}/cancel` 立即返回：任务先 `cancelling`，流水线停下后为 `cancelled`，或带原结果回到 `done`。结果之所以完整，是因为 `stats.json`、`tracks.npz`、`scene.npz`、`output.mp4` 都先写临时名，视频完成后一起改名（`outputs.py`）。命令行带 `--library` 启动的分析在另一个进程里：应用对它的取消或删除返回 409，在它的终端里 Ctrl+C 即可停止，同样不会留下半份结果。
+- **四角顺序**：四个角两个方向点都可以。反方向点会得到镜像的球场（HUD 地图与三维回放左右互换、三维相机"翻转"）：从上往下看，正规球场坐标系在图像里是顺时针的，`Court` 在不符时交换每条底线的两个角。球员编号沿用填名字时看到的顺序（按点击顺序从左到右），名字不会串。
+- **地面位置**：球员位置 = 脚踝经球场单应投影到地面。扣杀起跳时脚离开地面，垂直坐标的这些短暂下陷会被形态学闭运算抹掉，速度上限 6.5 m/s。
+- **球员身份**：人数与所在半场已知；逐帧用"距离 + 上衣/短裤颜色"代价分配，起始帧选所有人可见的那一帧。该帧上优先取脚落在球场线内的人，其次取会移动的人（前后各半秒），检测置信度排在最后：站在底线后的观众常比球员更容易被确信检出。设置里选定的球员框（`player_boxes`）优先级最高。跟踪时，站在线外超过 0.75 m（`TrackerConfig.play_margin`）的人只当作"走出去的球员"继续跟；丢失超过四分之一秒的球员会被拉回线内，绝不会吸附到附近的边裁、裁判或观众身上。
+- **击球**：球的方向突变（含接触瞬间短暂遮挡的两侧），且位于某球员的拍程内；球的飞行方向（朝 A 方或 B 方）用于区分图像上重叠的球员；同一方连续两次击球意味着对方有一次未被看到的击球，会被推断出来（显示"?"）。
+- **落点与得分**：静止且无人持有时球在地上，经单应投影即精确落点：界内、出界或下网（落回击球方一侧）。落点没看到（或只是不确定地算出）时，这一分判给下一个发球方（每球得分制：胜方发球）；视频最后一回合判给最后击球方，并标记为"估算"。
+- **分数归属**（`scoring.py`）：整场一次性解码（动态规划，取最可能的比分布局），带入比赛规则。这一分的胜方发下一分。发球方分为偶数时在右发球区发球，奇数时在左，接发方站在对角发球区。发球区由发球前所有人静止那一刻、前场球员相对后场搭档的位置读出。
+  - 双打中轮转是独立校验：一方只有在自己发球得分时才交换左右半区，所以每次发球时谁在右，能揭示漏算或多算的分（业余球员常见的"随意换位"仍可能，但代价很高）。
+  - 发球准备姿势（一人靠近前发球线、搭档在其后至少一侧、所有人静止）仅从球员位置读出：它能确认一个短回合确实是真实的一分（与上一分间隔足够长），也能揭示球完全没被看到的那些分。
+  - 单打另有一套规则：接发方在中场等待（距网不超过 5.6 m），两人分列中线两侧（对角发球区），并静止满一秒；其中一人移动即准备结束，也就是发球。一人捡球、另一人在等，不再算准备姿势。这种准备几乎必然是发球，所以即使之后没看到球也算一分；从准备开始的回合几乎必然是一分；若在判定回合进行中又出现准备，说明那个回合已结束。发球后 1.2 秒以上才看到第一次击球，则无法据此判断谁发球（中间漏了击球）。
+  - 发球方也可由"球在手上"识别：第一次击球前，在前场球员手腕附近检测到的球（34 次发球中 27 次正确、0 次错误、7 次无线索）；击球本身没被看到时，这常常是唯一线索。手的高度（接发举拍、发球手在腰）只在正面视角能区分，因此不使用。
+  - 其它输入：回合结束线索（看到的落点、三维弹道）、短回合是真实一分还是把球送回发球方的概率（后者判给胜方）、完全漏掉的分、21 分一局结束（最多 30 分；一局不会在某一分之后 30 秒内又出现真实回合，因为局间要休息换边）、视频从局中开始时的未知起始比分，以及可选的最终比分或完整序列。
+  - 发球准备之后的长时间回合（3 拍以上）几乎必然是一分：丢掉它的代价很高，这能阻止解码器为"修复"一个读错的胜方而抹掉两个本来正确的分。
+  - 实测（8 分钟双打，真实序列 37 分）：什么都不给时与真实序列差 1 分（差在最后一分）；给最终比分时差 0；给完整序列时差 0。视频最后一分没有下一次发球可校验，给出最终比分即可消除这个疑问。
+  - 实测（两局初学者单打，广角相机拍于角落，球只在不到 20% 的帧里可见，很多分两拍结束，逐次发球核对共 37 分）：什么都不给时找到 36 分、无多算、32 个胜方正确，比分 15-3（实际 15-3）与 14-4（实际 15-4）。若改用双打的准备规则：只找到 20 分、多算 3 分、13 个胜方正确。由球员位置读出的发球区在 37 次发球中对 36 次。
+- **鲁棒性**：同一视频的两次分析（原件，以及裁剪重编码的副本）得到的球轨迹有 2–3% 的帧不同，足以让短回合消失。在这两条轨迹与 22 个加噪副本上测试（随机去掉 2–6% 的球帧）：什么都不给时平均差 1.1 分，24 例中 23 例只差 1 分（改进前平均 2.4、最差 7）；给最终比分时 24 例全部为 0。
+- **不使用声音**判分：多场地同时开打的球馆里，手机麦克风大约只听到 60% 的击球，而我们回合期间的"啪"声只有约 30% 来自我们的场地，响度也区分不开（实测 2 分钟手机立体声）。单独一片场地、或把麦克风放在场边时另说。
+- **其它场地**：一段球轨迹只有在经过我们某位球员的拍程内（或以那里为起点/终点）、落在我们场地的地面上、或延长了已保留的片段时才保留；邻场的球被忽略，HUD 的准星也只在我们自己的回合里显示。只跟踪我们场地上的人。
+- **球速**：在二次阻力下（终端速度约 6.7 m/s），\( x(t) = L\ln(1 + v_0 t/L) \)，\( L = v_\infty^2/g \approx 4.6\ \text{m} \)。两次击球之间的飞行距离与飞行时间给出 \( v_0 = L\left(e^{d/L} - 1\right)/t \)。
+- **三维相机**：地面单应给出焦距（旋转正交、主点在图像中心）；再搜索使投影网顶（柱处 1.55 m、中央 1.524 m）落在中值背景图白色网带上的焦距。位姿用四角做平面 PnP。
+- **三维弹道**：两次击球之间球只受重力与二次阻力（\( a = g - |v|v/L \)）。拟合 6 个参数（起点位置与速度），使投影匹配二维检测，并带软先验：起点在击球者拍程内（按击球类型限制高度，发球 < 1.15 m），终点朝接球方。重力给出尺度，因此单目也能得到深度。用"先阻力后重力"的分裂积分，误差 < 2 mm；所有初值一次 numpy 批量优化（每段飞行约 70 ms）。只有可靠时（观测足够、误差 ≤ 6 px、起点自洽）才采用。
+- **未看到的落点**：把最后一拍延长到地面（另做一次从首次观测出发的拟合，对击球时刻不敏感）。只有下坠段被看到足够低（≤ 1.2 m）时才采用：从网带下方过去算下网，否则按边线判界内/界外。
+- **显示的球路类型**：短发球、长发球（长度未知时显示"发球"）、扣杀、半扣、扑杀、高远、吊球、切球、反切、平抽、推球、挡网、挑球、网前搓、旋转网前。规则先定击球方式（`Hit.shot`，教练解释基于它），再在其上叠加四种更细的名称（`Hit.variant`）：**半扣**是球速低于该球员最快两拍 70%（或低于 150 km/h）的扣杀；**切球**是正手侧斜线吊球，**反切**是绕头斜线吊球；**旋转网前**是会在离网 1.3 m 内落下的直线网前球。没有任何环节能看到拍面或球的旋转：切球与旋转网前都是从飞行推断的。
+- **这一拍怎么打的**（画面看不出时留空）：
+  - 每人的*持拍手*：其击球时离球更近的那个手腕，默认右手，除非左手明显占优（至少 4 拍且是右手的 1.5 倍）；
+  - *击球侧*（正手、反手、绕头）：球相对击球者身体的位置（以面向网为准）。单目只能把球约束在视线方向上，所以相机沿球场方向拍摄（底线后方）时用视线射线，否则用拟合的三维弹道，再不行就不给。头后另一侧：绕头；若看到肩膀朝向相反（背对网）则为反手；
+  - *线路*：直线（从击球点到接球点/落点横向位移 < 1.3 m）、中路（终点距中线 0.8 m 内）或斜线；
+  - *击球高度*相对网带：高（1.5 m 以上）、中、低（1 m 以下）、极低（0.5 m 以下），来自三维弹道或球员处的视线射线；
+  - *是否起跳*：过顶击球时，较低脚踝比"站着时脚踝应在的位置"高出至少 15 cm。
+- **剪辑过的视频**（`takes.py`）：分析假设一台固定机位拍摄真实发生的比赛。与视频背景不再相似（160×90 下相关度 < 0.85）的帧属于另一个机位：那里不检测也不绘制。主机的硬切是"比相邻帧变化大四倍、且至少一半球员位置发生跳变"的帧。于是视频被切成若干段（take），跟踪与回合规则在一条各段间插入 35 秒暂停（场上无人、无球）的时间轴上运行，结果再映射回原视频帧。每次切换后用身高（肩到脚踝，米制）重新区分搭档，前提是这一段里两人身高明显不同。局限：集锦式剪辑会跳过回合，无法从发球跟踪比分；局间换边不支持（请每局单独分析）。
+- **出拍速度**：优先取可靠的三维弹道；否则用"到下一拍的距离 + 飞行时间 + 阻力公式"（与三维结果相比平均误差约 23 km/h、相关 0.88）；再否则用最初约 0.25 s 的飞行距离（精度较差，约 40 km/h）。HUD 在每次击球时显示。
+- **扣杀还是吊球**：没有单一依据可靠（打得很深的扣杀与吊球用时可一样），于是投票：出拍速度（来自可靠三维弹道时算两票；扣杀 > 140 km/h，吊球 < 110）、飞行时间（扣杀 0.3–0.5 s 被回击，吊球 0.7–1 s）、被回击前的末速度（扣杀仍很快，吊球已接近终端速度约 24 km/h）、方向（扣杀必然向下，吊球平或略向上）与弧线（吊球先升几厘米再落）。高远球出拍也快，但方向向上。
+- **谁击的球**：一个回合的击球者一起选（动态规划）：每次击球归给拍程内（图像距离与球的方向）该方最合适的球员，或作为误检丢弃；同一方连续两次击球意味着对方有一拍没被看到，这需要两段飞行的时间：0.8 s 以内不可能，1.2 s 以内不太可能。因此图像上重叠的近端与远端球员不会再出现"自己回自己搭档的球"（测试视频上凭空多出的隐形击球：25 → 9）。隐形击球还要求球确实被送回来：如果两拍之间球被完整看到（85% 的帧，无超过 0.25 s 的缺口）且只朝远离该方的方向飞，就没人回过球（`_never_came_back`），这两拍不可能都属于同一方：其中一拍归对方或被丢弃。从底线后方看的高远球在图像上自己会"回来"，所以这种情况下更多是"无法判断"。
+- **短发球还是长发球**：优先看飞行高度（测得 < 2.4 m 为短发球），否则看接发方在发球与回球之间的移动：长发球要后退一米以上去过顶击球，短发球则原地或向前。
+- **球路判定**（`events.py`，分类定义在 `knowledge/shots.yaml`）：球的**三维**路径最能区分球路（图像上朝相机飞来的球即使上升也表现为下降，反之亦然，这是过去大部分错误的来源）。可靠的拟合弹道优先；否则把二维轨迹放到这一拍的垂直平面（从击球者到球去向）上，得到出射角、击球高度与最高点；再结合到下一拍的飞行时间、速度、到达深度、前一拍与姿态（持拍手、离球最近的手、是否过顶）。规则：扣杀 = 快（≤ 0.6 s）且向下；从 2.2 m 以下快而平地飞出 = 平抽；吊球 = 向下、更慢。平抽与吊球之间看"没人碰它会落在哪"（从测得初速做自由飞行）：吊球落在前场，平抽过网后还能飞 3.5 m 以上，即使被前场球员在网前截住（130 km/h 的平抽接发球在离网 2.6 m 处被拦下也算平抽）。高远 = 比拍面高出至少 0.8 m 且达到 3 m 以上；挑球 = 高（2.6 m 以上）或深；网前球 = 向前且保持低；挡网 = 对进攻（扣杀、快速吊球）的软回球到前场，或对扣杀的制胜回球；短发球/长发球由飞行高度（2.4 m）判断，否则由回球方式判断（长发球用过顶击球接）。
+- **发球**：发球方由规则决定（上一分的胜方）。当看到的第一拍属于对方，说明发球没被看到（被网挡住、后场太小）：在发球方的前场球员上补一发球，看到的第一拍重新成为接发球。隐形击球（由双方交替推断）按其前一拍与回球给出最可能的类型（挑球与网前低回球之间：吊球）。测试视频上逐拍人工核对 7 分（49 拍）：47 拍正确（改进前 24 拍）；同一视频第二次分析 43 拍正确（改进前 24 拍），其中 3 拍是击球检测没看到的。
+- **教练**：可解释的规则引擎（`coach.py`），阈值与文案在 `knowledge/coaching.yaml`，每次分析都会重新读取。一分 = 决定性的一拍（制胜；若前一拍是进攻、球速很快或球员在跑动中击球，则为被迫失误；否则为非受迫失误），然后是造成它的原因：挑球离网太近、网前球或发球太高（三维弹道）、最近的防守者离落点超过 1.2 m、面对扣杀时前后站位、网前无人、启动太晚；以及这一回合如何开始：接发球挑高或失误、高球选择高远而不是进攻、球落在两名搭档之间。
+- **战术**（`tactics.py`）：讲选择而不是执行，按情境计数，短视频上也能说话。回合开始：发球方与接发方站位（双打：在前发球线后多少米）、对短发球的挑高回球、发球得分、四拍内丢分。主动权：谁先挑高、代价多大，高球是被进攻还是被高远。落点：吊球接得离网太远、斜线扣杀、前场击球高度。双打：面对扣杀时防守者的深度、搭档进攻时前场球员的深度、是否总由同一人接球。
+- **打法建议**：每一方的每条建议都有给对方的镜像版本（`coaching.yaml` 里的 `exploit`）："你的挑球太短"变成"逼这个人挑球"。每个主题取最强的三条，再加一条自身优势，构成双方的计划。
+- **水平**：每条建议都有初级、中级、高级三版。球员水平由普通视频上较可靠的指标估计（扣杀速度、过顶击球高度、挑球深度、挑球占比、接发球、高球是否进攻、非受迫失误、屈膝），据此选择展示的建议；界面可切换查看其它水平。同一主题的建议不会在一方的三条优先项里重复。
+- **姿态**：围绕对手击球时刻从骨架测量。屈膝 = 髋部相对站立高度的下降量，**借助三维相机以米计**：图像上量膝角会被透视扭曲（从背后看的球员显得直腿）。站距 = 脚踝在地面上的真实距离（单应）。举拍 = 手腕高于躯干顶部。
+- **小或被丢失的球员**：第一遍检测把整幅画面缩放到检测器输入尺寸；离相机远的球员（侧拍视频的远端一对、广角镜头）只有几十像素高。第二遍对球员较小（每一帧）或丢失（这些帧）的半场做放大检测：侧拍测试视频上远端一对的可见帧比例从 54%、69% 提到 94%，最长缺口从 7.7 s 降到 1.3 s。结果缓存在 `detections_zoom.pkl`。
+- **谁是谁**：逐帧跟踪器跟随位置，两人交叉时可能互换。最后一遍学习每位搭档的服装（在两人明显可分的时刻取颜色直方图），对全视频解码最可能的"直/换"序列，只在两人相遇或其中一人丢失处改变。该测试视频上远端一对在 92 秒里有 20 秒名字是反的。
+- **脚被挡住**：看不见脚踝时（腿被搭档、对手或网挡住），用膝或躯干推算脚点，而不是框底；若 2 秒内脚重新出现则整体忽略。起跳滤波覆盖 0.6 s（一次跳杀）。
+- **球员速度与距离**：在"稳化"后的位置上计算（几乎静止时用 1 s 平滑，一旦移动改用 0.3 s），低于 0.25 m/s 记为 0 km/h：原地等待的球员不再显示 1–4 km/h 的脚部检测噪声，HUD（圆环、标签、球场图）也不再抖动。回合分析仍用更灵敏的位置。
+- **体能**：由跑动负荷计算的游戏式能量条（跑动时下降、休息时恢复），不是生理测量。
+- **三维回放**（`replay.py`，"三维回放"标签）：对选定区间（一分，或最多 90 秒的任意片段），给出分析知道的一切，单位是米。
+  - 球员：地面位置（单应）与骨架——先把每个关键点放到"过球员双脚、面向相机"的垂直平面上抬升到三维。这在相机视角上是准确的但很扁，所以再让关节沿各自视线射线移动（相机看到的画面不变）：从侧面看到的肩与髋厚度进入深度、按面向网的球员旋转，相机俯角足够时脚落在地面。单帧跳变的关键点被丢弃，左右互换的肢体被纠正，姿态被平滑（手臂比其余部分更少），并在未检出的时刻之间混合：每一帧都有身体。要做得更好需要三维姿态模型。
+  - 羽毛球：可靠的拟合弹道；其余用同样物理的自由飞行，从击球者的接触点出发，在测得的两次接触时间内到达下一次接触或落点。不是实测，但连续且合理；此前用的"把二维检测放到垂直平面"会跳。
+  - 回放对跟踪的要求（见上）：每位搭档名字正确、小球员也能看到、脚不被别人遮住的框去猜。
+  - 分析结束时算一次，存进 `scene.npz`（相机 + 三维球）；旧分析在第一次请求时从缓存重建（约 20 s），不改动结果。
+  - 浏览器里用 three.js 渲染：原始机位、电视视角、侧视、俯视、自由相机、逐帧、带说明的 PNG 截图。
 
-### What quality to film in?
+### 拍多少分辨率？
 
-Measured on 2 minutes of doubles filmed in 4K 60 fps (phone, stands of a hall),
-re-encoded in 1080p and 720p, each version analysed from scratch with the same court
-corners, on a laptop RTX 4060:
+在 4K 60 fps 拍的 2 分钟双打（手机、看台）上实测，重编码为 1080p 与 720p，三个版本用同样的四角从头分析，笔记本 RTX 4060：
 
 | | 4K | 1080p | 720p |
 |---|---|---|---|
-| File (2 min) | 968 MB | 70 MB | 26 MB |
-| Analysis | 7 min 30 | 4 min 11 | 3 min 42 |
-| HUD video render | 11 min 14 | 2 min 32 | 1 min 29 |
-| Players: position difference from 4K (median) | reference | 1–2 cm | 2–3 cm |
-| Shuttle: 4K detections missed | reference | 2 % | 3 % |
-| Rallies, winners, score | reference | identical | identical |
+| 文件（2 分钟） | 968 MB | 70 MB | 26 MB |
+| 分析 | 7 分 30 | 4 分 11 | 3 分 42 |
+| HUD 视频渲染 | 11 分 14 | 2 分 32 | 1 分 29 |
+| 球员位置与 4K 的差（中位数） | 基准 | 1–2 cm | 2–3 cm |
+| 4K 检出而 1080p 漏掉的球帧 | 基准 | 2% | 3% |
+| 回合、胜方、比分 | 基准 | 完全一致 | 完全一致 |
 
-4K brings almost nothing to the analysis: the pose model works on a 1280 px wide image
-and TrackNet on 512 × 288, so 4K is scaled down before it is analysed; it mostly costs
-decoding (81 frames/s against 335 in 1080p) and encoding the HUD video. **Film in 1080p**
-(4K only for a sharper final video). Where the camera stands matters much more than the
-resolution: main lens (×1) rather than the ultra-wide one, camera not too far, shuttle
-visible on the floor at the end of a rally.
+4K 对分析几乎没有增益：姿态模型在 1280 px 宽的图上工作，TrackNet 在 512×288 上工作，4K 会先被缩小；代价主要是解码（1080p 是 335 帧/秒，4K 只有 81 帧/秒）与 HUD 视频编码。**请拍 1080p**（只有想要更清晰的成片时才用 4K）。机位比分辨率重要得多：用主摄（×1）而不是超广角，相机别太远，回合结束时能看见落在地上的球。
 
-### Known limits
+### 已知局限
 
-- The shuttle is only seen part of the time (≈ 35–45 % of the frames on the test video,
-  with a lot of dead time between points). With 3D, 6 rallies out of 11 have a known
-  landing (4 seen + 2 computed); the others stay "estimated" (last hitter), to correct by
-  hand if needed.
-- 3D rebuilds about half of the flights reliably: the others (hit missed between two
-  hits, shuttle hidden too long) keep the 2D estimates. The initial speed remains the
-  least accurate value.
-- Coaching: a 2–3 minute video gives few cases per player; every tip shows its
-  reliability and the moments to review. The split-step (a small hop of a few
-  centimetres) is barely above the measurement noise at this resolution: it is marked
-  "indicative". Points whose end is not seen are only partly explained.
-- A single fixed camera, without lens distortion correction: a strongly distorting wide
-  angle degrades the 3D calibration.
-- The hit and bounce rules are tuned for a fixed camera on the side / in a corner; a
-  camera in the axis of the court will need tuning.
+- 球只在部分时间可见（测试视频约 35–45% 的帧，分与分之间大量空档）。开启三维后 11 个回合有 6 个落点已知（4 个看到 + 2 个算出），其余为"估算"（判给最后击球方），必要时手工修正。
+- 约一半的飞行能可靠重建三维，其余（两拍之间漏检、球被遮挡太久）保留二维估计。初速度仍是最不准的数值。
+- 教练：2–3 分钟的视频每位球员的样本很少；每条建议都标出可靠性与可复查的时刻。分步（几厘米的小跳）在这个分辨率下刚过测量噪声，标记为"参考"。
+- 单台固定机位、不做镜头畸变校正：畸变强的广角会让三维标定变差。
+- 击球与落地规则是针对侧面/角落的固定机位调的；正对球场轴线的机位需要重新调参。
 
-## Settings (environment variables)
+## 设置（环境变量）
 
-| Variable | Default | Role |
+| 变量 | 默认值 | 作用 |
 |---|---|---|
-| `NITOMATCH_DEVICE` | `auto` | where the models run (`device.py`): `auto`, `cpu`, `cuda`, `cuda:1`, `xpu`, `mps` |
-| `NITOMATCH_POSE_MODEL` | `yolo11m-pose.pt` | Ultralytics model (e.g. `yolo11l-pose.pt`, more accurate) |
-| `NITOMATCH_POSE_IMGSZ` | `1280` | inference resolution |
-| `NITOMATCH_BATCH_SIZE` | `8` | batch size |
-| `NITOMATCH_ENCODER` | `auto` | the card's encoder when it works (`encoders.py`), else `libx264` |
-| `NITOMATCH_RENDER_WORKERS` | `0` | processes drawing the HUD (`render_pool.py`): `0` = one per free core, at most 4 |
-| `NITOMATCH_DATA_DIR` | `data/` | analysis storage |
+| `NITOMATCH_DEVICE` | `auto` | 模型运行设备（`device.py`）：`auto`、`cpu`、`cuda`、`cuda:1`、`xpu`、`mps` |
+| `NITOMATCH_POSE_MODEL` | `yolo11m-pose.pt` | Ultralytics 模型（如 `yolo11l-pose.pt`，更准） |
+| `NITOMATCH_POSE_IMGSZ` | `1280` | 推理分辨率 |
+| `NITOMATCH_BATCH_SIZE` | `8` | 批大小 |
+| `NITOMATCH_ENCODER` | `auto` | 显卡编码器可用时用之（`encoders.py`），否则 `libx264` |
+| `NITOMATCH_RENDER_WORKERS` | `0` | 绘制 HUD 的进程数（`render_pool.py`）：`0` = 每个空闲核心一个，最多 4 个 |
+| `NITOMATCH_DATA_DIR` | `data/` | 分析结果存放位置 |

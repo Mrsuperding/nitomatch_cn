@@ -1,15 +1,15 @@
-name: Feature request
-description: An idea for the analysis, the stats, the coaching or the HUD
+name: 功能建议
+description: 对分析、统计、教练建议或 HUD 的想法
 labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
-      label: What would you like to do?
-      description: The need first (for a player, a coach, a club), then the idea.
+      label: 你想完成什么
+      description: 先说需求（球员、教练或俱乐部视角），再说具体想法。
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: Details, examples, references
+      label: 细节、示例、参考

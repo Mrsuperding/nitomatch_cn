@@ -1,8 +1,12 @@
-# PyTorch with CUDA: install first from the PyTorch index, e.g.
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-# (CPU-only also works, just much slower.)
+# 引擎的"轻"依赖：测试与 CI 只装这些（不含 torch / ultralytics 的 CUDA 部分）。
+# 装 PyTorch 用 scripts/install_torch.py（setup.ps1 / setup.sh 会自动调用），
+# 它把 torch 与 torchvision 固定到同一组版本，保证每台机器装出同样的轮子。
+#
+# 手动安装（CUDA 12.8 的轮子）：
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+# 只有 CPU 也能跑，只是慢十倍左右。
 ultralytics==8.4.220
-# network interfaces: the settings page only shows the Wi-Fi / Ethernet address of this computer
+# 网络接口：设置页只读取本机的 Wi-Fi / 以太网地址
 psutil==7.2.2
 opencv-python-headless==5.1.0.95
 numpy==2.5.5

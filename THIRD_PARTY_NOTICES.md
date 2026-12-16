@@ -1,37 +1,31 @@
-# Third-party notices
+# 第三方组件声明
 
-NitoMatch is licensed under the GNU AGPL-3.0 (see [LICENSE](LICENSE)). It uses the
-following third-party software and models. Model weights are downloaded at install or
-first use and are not stored in this repository.
+NitoMatch 以 GNU AGPL-3.0 授权（见 [LICENSE](LICENSE)）。它使用下列第三方软件与模型。模型权重在安装或首次使用时下载，不存放在本仓库中。
 
-## Models
+## 模型
 
-| Component | Use | Licence | Source |
+| 组件 | 用途 | 许可证 | 来源 |
 |---|---|---|---|
-| Ultralytics YOLO11 (code and `yolo11m-pose.pt` weights) | player pose | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
-| Ultralytics YOLO11 (`yolo11n.pt`, `yolo11s.pt`, `yolo11m.pt` weights) and its ByteTrack tracker | football: players and ball, tracking | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
-| TrackNetV3 + InpaintNet (architecture adapted in `backend/nitobad/shuttle.py`, checkpoints) | shuttle tracking | MIT | https://github.com/qaz812345/TrackNetV3 |
-| TrackNetV3 fine-tuned on beach volleyball (`tracknet_best.pt`, downloaded only with `--beach-volleyball`)¹ | beach volleyball: ball (not used yet) | MIT | https://huggingface.co/deadfast/beach-volley-vision-models |
+| Ultralytics YOLO11（代码与 `yolo11m-pose.pt` 权重） | 球员姿态 | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
+| TrackNetV3 + InpaintNet（结构改写于 `backend/nitobad/shuttle.py`，含检查点） | 羽毛球跟踪 | MIT | https://github.com/qaz812345/TrackNetV3 |
 
-¹ Fine-tuned from TrackNetV3 on 12 hand-annotated beach volleyball rally clips. The model card
-does not say where those clips come from, and they have no stated licence; the weights are
-published under the MIT licence, carried forward from TrackNetV3 (licence below).
+`InpaintNet` 只用于补帧，权重缺失时相关功能自动跳过。
 
-## Main libraries
+## 主要依赖库
 
-| Library | Licence |
+| 库 | 许可证 |
 |---|---|
-| PyTorch, torchvision | BSD-3-Clause |
-| OpenCV (opencv-python-headless) | Apache-2.0 |
-| NumPy, SciPy | BSD-3-Clause |
-| Pillow | MIT-CMU (HPND) |
+| PyTorch、torchvision | BSD-3-Clause |
+| OpenCV（opencv-python-headless） | Apache-2.0 |
+| NumPy、SciPy | BSD-3-Clause |
+| Pillow | MIT-CMU（HPND） |
 | PyYAML | MIT |
-| lap (linear assignment, used by the tracker) | BSD-2-Clause |
-| FastAPI, Starlette, Pydantic, Uvicorn | MIT / BSD-3-Clause |
-| FFmpeg (external program, not bundled; in the Docker image from Debian) | LGPL-2.1+ / GPL-2.0+ depending on the build |
-| Vue, Vue Router, vue-i18n, Vite | MIT |
+| lap（线性指派，跟踪器使用） | BSD-2-Clause |
+| FastAPI、Starlette、Pydantic、Uvicorn | MIT / BSD-3-Clause |
+| FFmpeg（外部程序，不随包分发；Docker 镜像中来自 Debian） | 视构建而定：LGPL-2.1+ / GPL-2.0+ |
+| Vue、Vue Router、vue-i18n、Vite、Pinia | MIT |
 
-## TrackNetV3 licence
+## TrackNetV3 许可证
 
 ```
 MIT License
@@ -57,9 +51,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Research credits
+## 研究致谢
 
 - Chen et al., *TrackNetV3: Enhancing ShuttleCock Tracking with Augmentations and
-  Trajectory Rectification* (2023).
+  Trajectory Rectification*（2023）。
 - Liu & Wang, *MonoTrack: Shuttle trajectory reconstruction from monocular badminton
-  video* (CVPR Workshops 2022) — inspiration for the 3D flight fitting.
+  video*（CVPR Workshops 2022）——三维弹道拟合的思路来源。

@@ -1,138 +1,91 @@
-# Development guidelines
+# 开发规范
 
-How code is written in NitoMatch. [CONTRIBUTING.md](../CONTRIBUTING.md) says how a change
-gets in; this page says what a good change looks like. When a rule here gets in your way
-for a good reason, say so in the pull request.
+NitoMatch 里代码怎么写。[CONTRIBUTING.md](../CONTRIBUTING.md) 讲改动如何合入，这里讲一个好的改动长什么样。某条规则确实碍事，就在 PR 里说明理由。
 
-## Principles
+## 原则
 
-1. **Accuracy is measured, not felt.** Detection, shot or score changes come with numbers
-   on test videos, before and after (rallies found, shots right against a labelled sheet,
-   score edits needed). A change that fixes one video and breaks another is not a fix.
-2. **Rules of the game and physics before per-video tuning.** A threshold that only makes
-   sense for one camera or one hall is a smell; a rule of badminton or a physical model
-   (gravity, drag) generalises.
-3. **The local app never sends anything anywhere.** No telemetry, no upload, no call to a
-   third-party service from the analysis app. The hosted service (see
-   [ROADMAP.md](../ROADMAP.md)) is a separate deployment that users choose.
-4. **English in the repository, bilingual in the app.** Code, identifiers, comments,
-   commit messages and documentation are in English. Every user-facing text exists in
-   French and English (`frontend/src/i18n/`, `backend/nitobad/i18n.py`, `knowledge/`; what only
-   the football server can say: `tr("English", "Français")`, `sports/football/i18n.py`).
-   A text drawn on a video (a HUD, a top view, a label burnt into a clip) is in the language
-   chosen *for that video*, never in the interface's: a French user may make a video for
-   English speakers. Whatever writes a video takes that language as a setting (`hud.lang` for
-   badminton, `video_lang` for football) and the screen that launches it offers the choice,
-   the interface's language being only its default.
-5. **Small, readable steps.** A pull request does one thing. Refactors and behaviour
-   changes go in separate pull requests.
+1. **准确性靠数据说话。** 涉及检测、球路或计分的改动，要给出测试视频改动前后的数字（找到的回合数、与标注记分表比对正确的球路、需要手工修正的比分）。修好一个视频却弄坏另一个，不算修复。
+2. **先讲规则和物理，再谈单视频调参。** 只对某个机位或某个球馆成立的阈值是坏味道；羽毛球规则或物理模型（重力、空气阻力）才能泛化。
+3. **本地应用不往外发送任何东西。** 不做埋点、不上传、不调用第三方服务。托管服务（见 [ROADMAP.md](../ROADMAP.md)）是由用户自行选择的独立部署。
+4. **仓库内用中文，界面上多语言。** 代码标识符、注释、提交说明与文档统一使用中文（变量名、函数名等标识符仍用英文）。每个用户可见文本都要同时存在于 `zh`、`en`、`fr` 三种语言（`frontend/src/i18n/`、`backend/nitobad/i18n.py`、`knowledge/`）。
+   画在视频上的文字（HUD、俯视图、烧进片段的标签）使用**为该视频选择**的语言，而不是界面语言：中文用户可以给英文观众做视频。所有写视频的代码都把该语言当作设置项（羽毛球用 `hud.lang`），启动它的界面提供选择，界面语言只作为默认值。
+5. **小步、可读。** 一个 PR 只做一件事。重构与行为变更分开发 PR。
 
-## Repository layout
+## 仓库结构
 
 ```
-backend/nitobad/                    badminton engine + FastAPI app (to become nitomatch/{core,sports/<id>}, docs/architecture.md)
-backend/nitomatch/sports/football/  football engine, application (app.py) and routes (api.py)
-backend/nitomatch/exchange.py       match bundles, shared by every sport
-backend/tests/                      tests that run without models or GPU (football: tests/football)
-knowledge/                          coaching rules and texts (YAML, FR/EN)
-schema/                             JSON schemas of match.json, one per sport
-frontend/src/                       Vue 3 iOS-style app
-frontend/src/football/              the football screens; their texts in src/i18n/football.{fr,en}.ts
-scripts/                            PyTorch and model download, commit message check
-docs/                               install, architecture, engine notes, match format, these guidelines
+backend/nitobad/                   羽毛球引擎 + FastAPI 应用
+backend/nitomatch/exchange.py      比赛数据包读写，各运动共用
+backend/tests/                     不依赖模型与 GPU 的测试
+knowledge/                         教练规则与文案（YAML，zh/en/fr）
+schema/                            match.json 的 JSON Schema
+frontend/src/                      Vue 3 iOS 风格应用
+frontend/src/i18n/                 三语界面文案
+scripts/                           PyTorch 与模型下载、提交信息检查
+docs/                              安装、架构、引擎、数据格式与本规范
 ```
 
-## Python (backend)
+## Python（后端）
 
-- Python 3.12. Type hints on public functions and dataclass fields.
-- **Units in names or comments**: metres, seconds, frames, km/h, pixels. Store time as
-  frame indices inside the engine; convert with `fps` at the edges (JSON, UI).
-- **Coordinates**: court metres with `x` across (0..6.1), `y` along (0..13.4, net at 6.7),
-  `z` up; image pixels `(u, v)`. Say which one a variable holds. Football: pitch metres with
-  `x` along the length from the left goal of the plan, `y` across from the top touchline.
-- **`match.json` is a public contract**: a change goes through `schema/` and
-  `docs/match-format.md`; a minor version only adds fields, and `null` means "not computed".
-- NumPy: vectorise loops over frames; keep `NaN` for "not seen" rather than magic values.
-- Docstrings and comments explain **why** (the badminton or physics reason, the bug it
-  prevents), not what the next line does.
-- No global state; settings travel in dataclasses (`JobSettings`, `HudOptions`...).
-- **Never name a graphics card maker in the engine.** The compute device comes from
-  `device.current()` and the video encoder from `encoders.pick()`: code that calls
-  `torch.cuda` directly only works on some of the supported cards.
-- Formatting and lint: `ruff format .` then `ruff check .` from the repository root
-  (config in `ruff.toml`, ruff 0.17.x); CI checks both.
-- Tests: `pytest` in `backend/tests` for logic that runs without a GPU (geometry, scoring,
-  classification rules, parsing). Build small synthetic inputs rather than shipping
-  videos.
+- Python 3.12。公共函数与 dataclass 字段要有类型标注。
+- **单位写在名字或注释里**：米、秒、帧、km/h、像素。引擎内部时间统一存帧索引，在边界（JSON、界面）用 `fps` 换算。
+- **坐标系**：球场米制，`x` 横向（0..6.1），`y` 纵向（0..13.4，网在 6.7），`z` 向上；图像像素为 `(u, v)`。变量属于哪一套要说清楚。
+- **`match.json` 是公开契约**：改动要走 `schema/` 与 `docs/match-format.md`；次版本号只允许新增字段，`null` 表示"未计算"。
+- NumPy：逐帧循环要向量化；"未看到"用 `NaN`，不要用魔法值。
+- docstring 与注释解释**为什么**（羽毛球或物理上的原因、它避免了哪个 bug），而不是下一行在做什么。
+- 不用全局状态；设置通过 dataclass 传递（`JobSettings`、`HudOptions`……）。
+- **引擎里绝不写死显卡厂商**。计算设备来自 `device.current()`，编码器来自 `encoders.pick()`：直接调 `torch.cuda` 的代码只在部分显卡上能用。
+- 格式化与 lint：仓库根目录执行 `ruff format .` 再 `ruff check .`（配置在 `ruff.toml`，ruff 0.17.x）；CI 两项都查。
+- 类型检查：`mypy backend/nitobad backend/nitomatch`（配置见 `mypy.ini`），CI 会跑。
+- 测试：`backend/tests` 下用 `pytest` 覆盖不需要 GPU 的逻辑（几何、计分、判定规则、解析）。用合成的小输入，不要提交视频。
 
-## TypeScript and Vue (frontend)
+## TypeScript 与 Vue（前端）
 
-- Vue 3 `<script setup lang="ts">`, Composition API, TypeScript strict: `vue-tsc` must
-  pass (`npm run build`).
-- Formatting: Prettier (`frontend/.prettierrc.json`, the version pinned in
-  `package.json`): `npm run format` in `frontend`; CI runs `npm run format:check`.
-- Pure logic (geometry, maths, data shaping) lives in `src/lib/`, not in components, so it
-  can be reused and tested.
-- Texts go through vue-i18n: add the key to **both** `src/i18n/fr.ts` and `en.ts`.
-- No new UI framework or CSS library without discussing it first; reuse the existing
-  variables (`--accent`, `--panel`...).
-- Keep the built frontend usable when served by the FastAPI app at port 8000.
-- Controls must not move under the cursor when clicked (reserve the space of buttons that
-  appear later, keep panel sizes stable between steps).
+- Vue 3 `<script setup lang="ts">`、Composition API、TypeScript 严格模式：`vue-tsc` 必须通过（`npm run build`）。
+- 格式化：Prettier（`frontend/.prettierrc.json`，版本锁在 `package.json`），在 `frontend` 下 `npm run format`；CI 跑 `npm run format:check`。
+- 纯逻辑（几何、数学、数据整形）放 `src/lib/`，不要写在组件里，方便复用与测试。
+- 文案走 vue-i18n：**三份** `src/i18n/zh.ts`、`en.ts`、`fr.ts` 都要加；`npm run i18n:check` 校验 key 一致性。
+- 不引入新的 UI 框架或 CSS 库（先讨论）；复用现有变量（`--accent`、`--panel`……）。
+- 构建产物要能由 FastAPI 在 8000 端口直接提供服务。
+- 点击时控件不能在光标下移动（给后续出现的按钮预留空间，步骤之间面板尺寸保持稳定）。
 
-## Dependencies, models and licences
+## 依赖、模型与许可证
 
-NitoMatch is AGPL-3.0 and will also run as a paid hosted service. Before adding a
-dependency, a model or its weights, check its licence:
+NitoMatch 以 AGPL-3.0 发布。新增依赖、模型或权重前先确认许可证：
 
-- **OK**: MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0.
-- **Not OK**: "non-commercial" or "research only" licences (CC BY-NC, many academic
-  model weights), GPL-2.0-*only* code, anything without a licence.
-- Record every new component in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- Model weights are downloaded (`scripts/download_models.py`), never committed.
+- **可以**：MIT、BSD、Apache-2.0、ISC、MPL-2.0、LGPL、GPL-3.0、AGPL-3.0。
+- **不可以**："非商业""仅限研究"（CC BY-NC、多数论文权重）、GPL-2.0-only 代码、没有许可证的东西。
+- 新组件要登记到 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+- 模型权重通过 `scripts/download_models.py` 下载，绝不提交进仓库。
 
-## Data and privacy
+## 数据与隐私
 
-- Never commit videos, frames or analyses of real people (`data/` is ignored). Test
-  assets are synthetic, or filmed with everyone's consent and shared on purpose.
-- Logs and error messages must not contain file paths outside the data folder or any
-  personal data.
+- 绝不提交真实人物的视频、帧或分析结果（`data/` 已被忽略）。测试素材要么是合成的，要么是经所有当事人同意并有意分享的。
+- 日志与错误信息不得包含数据目录之外的路径或任何个人数据。
 
 ## Git
 
-- Branches: `fix/short-name`, `feat/short-name`, `docs/...`, `chore/...`.
-- Commit and pull request titles follow Conventional Commits, as Commitizen writes them:
-  `type(scope): description`, imperative, short, in English (*"fix(app): keep setup
-  buttons in place"*); the body says why. Types and scopes are listed in
-  [CONTRIBUTING.md](../CONTRIBUTING.md). Pull requests are squash-merged: the title
-  becomes the commit on `main`, and CI refuses a title that does not follow the format.
-- Commits are signed off (`git commit -s`): the `Signed-off-by` line certifies that you
-  may submit the change under the project's licence ([CONTRIBUTING.md](../CONTRIBUTING.md)).
-- Do not rewrite a branch someone else works on; never force-push `main`.
+- 分支：`fix/短名`、`feat/短名`、`docs/…`、`chore/…`。
+- 提交与 PR 标题遵循 Conventional Commits（与 Commitizen 一致）：`type(scope): 描述`，祈使句、简短、中文（例如 *"fix(app): 修复设置按钮跳动"*）；正文说明原因。类型与 scope 见 [CONTRIBUTING.md](../CONTRIBUTING.md)。PR 采用 squash 合并：标题成为 `main` 上的提交，格式不符 CI 会拒绝。
+- 提交需签署（`git commit -s`）：`Signed-off-by` 行表示你可以按项目许可证提交该改动（见 [CONTRIBUTING.md](../CONTRIBUTING.md)）。
+- 不要改写别人正在用的分支；永不 force-push `main`。
 
-## Releases
+## 发布
 
-Versions follow [Semantic Versioning](https://semver.org/). A release is a tag and a GitHub
-release, made by a maintainer in two steps:
+版本遵循[语义化版本](https://semver.org/)。发布 = 打 tag + GitHub Release，由维护者分两步：
 
-1. A pull request titled `chore(release): X.Y.Z` gives the "Unreleased" section of
-   [CHANGELOG.md](../CHANGELOG.md) its version and its date, opens a new empty "Unreleased"
-   section above it, and sets the version in `frontend/package.json` and in
-   `backend/nitobad/api.py`.
-2. Once it is merged, the tag `vX.Y.Z` is put on that commit and a GitHub release is
-   published with that section of the changelog as its notes (marked as a pre-release for a
-   beta).
+1. 一个 `chore(release): X.Y.Z` 的 PR，把 [CHANGELOG.md](../CHANGELOG.md) 的 "Unreleased" 段变成带版本号与日期的段，在上方新开一个空的 "Unreleased" 段，并更新 `frontend/package.json` 与 `backend/nitobad/api.py` 中的版本号。
+2. 合并后在该提交上打 `vX.Y.Z` 标签，发布 GitHub Release，说明直接用该版本的变更日志（beta 标记为 pre-release）。
 
-Between two releases, a pull request that changes what users see adds a line to
-"Unreleased".
+两次发布之间，凡是改变用户可见行为的 PR，都要往 "Unreleased" 加一行。
 
-## Checks before opening a pull request
+## 提 PR 前的检查
 
 ```bash
-ruff format . && ruff check .                  # Python formatting and lint (repository root)
-cd backend && python -m pytest -q tests        # backend tests
-cd frontend && npm run format && npm run build
+ruff format . && ruff check .                  # Python 格式化与 lint（仓库根目录）
+mypy backend/nitobad backend/nitomatch         # 类型检查
+cd backend && python -m pytest -q tests        # 后端测试
+cd frontend && npm run format && npm run i18n:check && npm run build
 ```
 
-For engine changes, also run the analysis on at least one real video and look at the HUD
-video and the result tabs.
+涉及引擎的改动，还要至少在一个真实视频上跑一遍，查看 HUD 视频与结果各标签页。

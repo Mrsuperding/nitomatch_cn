@@ -11,8 +11,20 @@ backend/.venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+.mypy_cache/
 backend/models/
 *.pt
+# 测试跑起来的工作目录（pytest 的临时目录会落在仓库里）
+pytest-of-*/
+backend/pytest-of-*/
+
+# 测试与安装的残留：上传/删除用例在"删除不生效"的环境上会留下这些目录
+nitomatch-fs-*/
+backend/nitomatch-fs-*/
+pip-unpack-*/
+rm-*/
+backend/rmtest/
+tmp*
 
 # node
 frontend/node_modules/

@@ -309,8 +309,7 @@ def detect_corners(frame: np.ndarray) -> dict:
         "dark_lines": picked[0][2],
         "corners": (picked[0][1] / scale).round(1).tolist(),
         "candidates": [
-            {"corners": (quad / scale).round(1).tolist(), "score": round(float(score), 3)}
-            for score, quad, _ in picked
+            {"corners": (quad / scale).round(1).tolist(), "score": round(float(score), 3)} for score, quad, _ in picked
         ],
     }
 
@@ -338,7 +337,12 @@ def players_on_court(frame: np.ndarray, corners, mode: str = "singles") -> dict:
 
     cfg = TrackerConfig(players_per_side=pps)
     people = [
-        {"bbox": d.to_json()["bbox"], "court": d.to_json()["court"], "conf": round(d.conf, 3), "side": tracked_side(d, cfg)}
+        {
+            "bbox": d.to_json()["bbox"],
+            "court": d.to_json()["court"],
+            "conf": round(d.conf, 3),
+            "side": tracked_side(d, cfg),
+        }
         for d in dets
     ]
     if init is None:
@@ -357,9 +361,13 @@ def compare(photo: np.ndarray, frame: np.ndarray) -> dict:
     g2 = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     k1 = max(400, g1.shape[1] // 2)
     if max(g1.shape[:2]) > 1400:
-        g1 = cv2.resize(g1, None, fx=1400 / max(g1.shape[:2]), fy=1400 / max(g1.shape[:2]), interpolation=cv2.INTER_AREA)
+        g1 = cv2.resize(
+            g1, None, fx=1400 / max(g1.shape[:2]), fy=1400 / max(g1.shape[:2]), interpolation=cv2.INTER_AREA
+        )
     if max(g2.shape[:2]) > 1400:
-        g2 = cv2.resize(g2, None, fx=1400 / max(g2.shape[:2]), fy=1400 / max(g2.shape[:2]), interpolation=cv2.INTER_AREA)
+        g2 = cv2.resize(
+            g2, None, fx=1400 / max(g2.shape[:2]), fy=1400 / max(g2.shape[:2]), interpolation=cv2.INTER_AREA
+        )
     orb = cv2.ORB_create(nfeatures=k1)
     kp1, des1 = orb.detectAndCompute(g1, None)
     kp2, des2 = orb.detectAndCompute(g2, None)

@@ -1,0 +1,50 @@
+# 提交前自动跑的检查（https://pre-commit.com）。
+#
+# 安装一次即可，之后每次 git commit 自动执行：
+#   python -m pip install pre-commit      # 或用 backend/.venv 里的 Python
+#   pre-commit install
+# 想手动跑一遍全部文件：pre-commit run --all-files
+#
+# 这些检查与 CI（.github/workflows/ci.yml）用的是同一套，本地过了 CI 基本也会过。
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # 与 ruff.toml 的 required-version 对齐：格式规则在小版本之间会变
+    rev: v0.17.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      # 视频、模型权重一律不进仓库
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+
+  - repo: local
+    hooks:
+      - id: i18n-check
+        name: 界面文案三语一致（zh / en / fr）
+        entry: node frontend/scripts/i18n-check.mjs
+        language: system
+        files: ^frontend/src/i18n/.*\.ts$
+        pass_filenames: false
+
+      - id: version-consistency
+        name: 版本号一致（package.json / version.py / pyproject.toml）
+        entry: python scripts/check_version.py
+        language: system
+        files: ^(frontend/package\.json|backend/nitobad/version\.py|pyproject\.toml)$
+        pass_filenames: false
+
+      - id: commit-message
+        name: 提交信息符合约定
+        entry: python scripts/check_commit_message.py
+        language: system
+        stages: [commit-msg]

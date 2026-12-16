@@ -13,7 +13,9 @@ param([switch]$NoOpen, [switch]$NoPause, [switch]$SkipFirewall)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ffmpegDir = 'C:\Users\LenovoTest\tools\ffmpeg'
+# ffmpeg 目录可用环境变量 NITOMATCH_FFMPEG_DIR 指定（例如 winget 装的 Gyan.FFmpeg 不在 PATH 时）；
+# 未设置时直接使用 PATH 里的 ffmpeg（导出 HUD 视频需要它）。
+$ffmpegDir = $env:NITOMATCH_FFMPEG_DIR
 $py = Join-Path $root 'backend\.venv\Scripts\python.exe'
 $dist = Join-Path $root 'frontend\dist\index.html'
 $log = Join-Path $root 'data\api.log'
@@ -53,10 +55,12 @@ if (-not (Test-Path $dist)) {
     }
 }
 
-if (Test-Path (Join-Path $ffmpegDir 'ffmpeg.exe')) {
+if ($ffmpegDir -and (Test-Path (Join-Path $ffmpegDir 'ffmpeg.exe'))) {
     $ffmpegHint = "本机 ffmpeg：$ffmpegDir\ffmpeg.exe"
+} elseif (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+    $ffmpegHint = "使用 PATH 里的 ffmpeg：$((Get-Command ffmpeg).Source)（导出 HUD 视频需要它）"
 } else {
-    $ffmpegHint = '未找到固定目录中的 ffmpeg，将使用 PATH 里的 ffmpeg（导出 HUD 视频需要它）'
+    $ffmpegHint = '未找到 ffmpeg（PATH 与 NITOMATCH_FFMPEG_DIR 都没有）。导出 HUD 视频需要它：winget install Gyan.FFmpeg'
 }
 Write-Host $ffmpegHint -ForegroundColor DarkGray
 
@@ -72,10 +76,11 @@ try {
 if (-not $running) {
     # 在单独窗口里运行 uvicorn，日志也会显示在那个窗口。
     # .env（可选）在子进程里解析，避免把值拼进命令行时的引号问题。
+    # 变量名只允许字母、数字、下划线（与 start.sh 一致）：非法行跳过，而不是让 Set-Item 抛错。
     $inner = @"
-`$env:PATH = '$ffmpegDir;' + `$env:PATH
+if ('$ffmpegDir') { `$env:PATH = '$ffmpegDir;' + `$env:PATH }
 Set-Location -LiteralPath '$root\backend'
-Get-Content -LiteralPath '$root\.env' -ErrorAction SilentlyContinue | Where-Object { `$_ -match '^\s*[^#\s][^=]*=' } | ForEach-Object { `$kv = `$_ -split '=', 2; Set-Item -Path ('env:' + `$kv[0].Trim()) -Value (`$kv[1].Trim().Trim('"').Trim("'")) }
+Get-Content -LiteralPath '$root\.env' -ErrorAction SilentlyContinue | Where-Object { `$_ -match '^\s*[^#\s][^=]*=' } | ForEach-Object { `$kv = `$_ -split '=', 2; `$name = `$kv[0].Trim(); if (`$name -notmatch '^[A-Za-z0-9_]+$') { return }; if (-not (Test-Path ('env:' + `$name))) { Set-Item -Path ('env:' + `$name) -Value (`$kv[1].Trim().Trim('"').Trim("'")) } }
 & '$py' -m uvicorn nitobad.api:app --host 0.0.0.0 --port 8000 2>&1 | Tee-Object -FilePath '$log' -Append
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))

@@ -1,76 +1,15 @@
-"""The files of a result, put in place together.
+"""兼容层：`nitobad.outputs` 的代码现在在 `nitomatch.core.outputs`（docs/architecture.md 第 5 节的迁移）。
 
-A result is `stats.json`, `tracks.npz`, `scene.npz` (when the shuttle was tracked) and
-`output.mp4`. A run writes them under temporary names and gives them their real names only
-once the last one, the video, is complete. An analysis that is cancelled or fails while the
-job already had a result leaves that result whole, instead of new statistics next to the
-old video, or half a video.
-
-A run that corrects the results without drawing the video again (`keep`) leaves the video of
-the previous run where it is: the job then says that its video is older than its statistics.
+这里重新导出原来的全部名字，已有脚本、缓存的分析结果（`detections.pkl` 这类 pickle 记录的是
+`nitobad.*` 旧路径）和 `uvicorn nitobad.api:app` 因此继续可用。新代码请直接从 `nitomatch` 导入；
+兼容层是只读的：要替换某个模块的属性（例如测试里的 monkeypatch），请用新路径。
 """
 
-from __future__ import annotations
-
-import shutil
-from pathlib import Path
-
-RESULT_FILES = ("stats.json", "tracks.npz", "scene.npz", "output.mp4")
-
-
-class StagedResult:
-    """`with StagedResult(out_dir) as staged:` write each file at `staged.path(name)`; they
-    replace the previous result when the block ends, and are deleted when it is left by an
-    exception (an error, or the analysis cancelled). `keep`: result files this run does not
-    make, which stay as the previous run left them."""
-
-    def __init__(self, out_dir: Path, keep: tuple[str, ...] = ()) -> None:
-        self.out_dir = out_dir
-        self.keep = tuple(keep)
-
-    def path(self, name: str) -> Path:
-        """Where to write `name` for now. The extension stays: ffmpeg and NumPy pick the
-        format from it."""
-        if name not in RESULT_FILES:
-            raise ValueError(f"not a result file: {name}")
-        p = self.out_dir / name
-        return p.with_name(f"{p.stem}.new{p.suffix}")
-
-    def commit(self) -> None:
-        for name in RESULT_FILES:
-            new, final = self.path(name), self.out_dir / name
-            if name in self.keep:
-                continue
-            if new.exists():
-                _replace(new, final)
-            else:
-                # not made by this run (no 3D scene without the shuttle): the one of the
-                # previous run would not match the new statistics
-                final.unlink(missing_ok=True)
-
-    def discard(self) -> None:
-        for name in RESULT_FILES:
-            try:
-                self.path(name).unlink(missing_ok=True)
-            except OSError:
-                pass  # still held by something: the next run writes over it
-
-    def __enter__(self) -> "StagedResult":
-        self.discard()  # left by a run that was killed with the server
-        return self
-
-    def __exit__(self, exc_type, exc, tb) -> None:
-        if exc_type is None:
-            self.commit()
-        else:
-            self.discard()
-
-
-def _replace(new: Path, final: Path) -> None:
-    try:
-        new.replace(final)
-    except PermissionError:
-        # Windows: the file is being read (the previous video, playing in a browser tab),
-        # which forbids replacing it but not writing into it
-        shutil.copyfile(new, final)
-        new.unlink()
+from nitomatch.core.outputs import (  # noqa: F401
+    Path,
+    RESULT_FILES,
+    StagedResult,
+    _replace,
+    annotations,
+    shutil,
+)

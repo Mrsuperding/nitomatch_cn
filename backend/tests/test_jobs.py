@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from nitobad.cancel import checkpoint
-from nitobad.jobs import JobStore
-from nitobad.outputs import StagedResult
+from nitomatch.core.cancel import checkpoint
+from nitomatch.core.jobs import JobStore
+from nitomatch.core.outputs import StagedResult
 
 S1 = {"corners": [[0, 0], [1, 0], [1, 1], [0, 1]], "mode": "doubles"}
 S2 = {**S1, "mode": "singles"}

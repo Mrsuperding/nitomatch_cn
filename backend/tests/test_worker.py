@@ -1,4 +1,4 @@
-"""The worker (nitobad/worker.py) against a small server that speaks its protocol. The
+"""The worker (backend/nitomatch/sports/badminton/worker.py) against a small server that speaks its protocol. The
 pipeline is replaced by a function that writes result files: no model, no graphics card."""
 
 import json
@@ -8,8 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from nitobad import worker
-from nitobad.cancel import checkpoint
+from nitomatch.sports.badminton import worker
+from nitomatch.core.cancel import checkpoint
 
 TOKEN = "secret"
 VIDEO = b"not really a video" * 50

@@ -2,8 +2,9 @@
 
 from fastapi.testclient import TestClient
 
-from nitobad import api
-from nitobad.i18n import HUD_STRINGS, shot_label
+from nitomatch.core import api
+from nitomatch.sports.badminton.api import HudSettings
+from nitomatch.sports.badminton.i18n import HUD_STRINGS, shot_label
 
 
 def test_every_hud_string_has_a_chinese_version():
@@ -12,7 +13,7 @@ def test_every_hud_string_has_a_chinese_version():
 
 
 def test_a_chinese_hud_is_accepted_by_the_api():
-    assert api.HudSettings(lang="zh").lang == "zh"
+    assert HudSettings(lang="zh").lang == "zh"
     assert shot_label("serve_short", "zh") not in ("", "?")
 
 

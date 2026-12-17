@@ -1,15 +1,15 @@
-"""Tactical coaching rules (nitobad/tactics.py) and the knowledge base that words them."""
+"""Tactical coaching rules (backend/nitomatch/sports/badminton/tactics.py) and the knowledge base that words them."""
 
 from types import SimpleNamespace
 
 import numpy as np
 import yaml
 
-from nitobad.coach import Coach, load_knowledge
-from nitobad.config import KNOWLEDGE_DIR
-from nitobad.court import NET_Y
-from nitobad.events import Hit, Rally
-from nitobad.tactics import LEVELS
+from nitomatch.sports.badminton.coach import Coach, load_knowledge
+from nitomatch.core.config import KNOWLEDGE_DIR
+from nitomatch.sports.badminton.court import NET_Y
+from nitomatch.sports.badminton.events import Hit, Rally
+from nitomatch.sports.badminton.tactics import LEVELS
 
 N = 6000
 KB = load_knowledge()

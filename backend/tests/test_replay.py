@@ -1,9 +1,9 @@
-"""3D replay geometry (nitobad/replay.py): bodies and shuttle with a known camera."""
+"""3D replay geometry (backend/nitomatch/sports/badminton/replay.py): bodies and shuttle with a known camera."""
 
 import numpy as np
 
-from nitobad.camera import Camera
-from nitobad.replay import DEFAULT_REL, body_3d, bridge, lift_keypoints
+from nitomatch.sports.badminton.camera import Camera
+from nitomatch.sports.badminton.replay import DEFAULT_REL, body_3d, bridge, lift_keypoints
 
 
 def look_at(centre, target, f=1400.0, w=1920, h=1080) -> Camera:

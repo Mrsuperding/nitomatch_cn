@@ -5,8 +5,8 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from nitobad import shuttle  # noqa: E402  (after the skip: the module imports torch)
-from nitobad.shuttle import NET_H, NET_W, InpaintNet, ShuttleTracker, TrackNet, _heatmap_center  # noqa: E402
+from nitomatch.sports.badminton import shuttle  # noqa: E402  (after the skip: the module imports torch)
+from nitomatch.sports.badminton.shuttle import NET_H, NET_W, InpaintNet, ShuttleTracker, TrackNet, _heatmap_center  # noqa: E402
 
 
 def _heatmap(blobs):

@@ -7,8 +7,8 @@ import cv2
 import numpy as np
 import pytest
 
-from nitobad import service
-from nitobad.jobs import JobStore
+from nitomatch.core import service
+from nitomatch.core.jobs import JobStore
 
 
 class NoEngine:
@@ -17,6 +17,22 @@ class NoEngine:
 
     def run(self, *args, **kwargs) -> None:
         raise AssertionError("nothing is analysed here")
+
+
+@pytest.fixture
+def service_token():
+    """替换应用的服务令牌，测试结束后还原。令牌放在应用的 app.state 上；那是 Starlette 的 State（属性存在
+    它自己的字典里），monkeypatch 认不出已有的属性，结束时会去删除它而不是还原，所以这里不用 monkeypatch。"""
+    pytest.importorskip("torch")  # the whole app is imported (the CI has no torch)
+    from nitomatch.core import api
+
+    before = api.app.state.service_token
+
+    def set(value) -> None:
+        api.app.state.service_token = value
+
+    yield set
+    api.app.state.service_token = before
 
 
 def _video(path, frames: int = 50) -> str:
@@ -133,11 +149,12 @@ def test_lent_files_unused_for_days_go(tmp_path):
     assert not old.exists() and not new.exists()
 
 
-def test_the_replay_of_lent_files_is_for_the_service_only(tmp_path, monkeypatch):
+def test_the_replay_of_lent_files_is_for_the_service_only(tmp_path, monkeypatch, service_token):
     pytest.importorskip("torch")  # the whole app is imported (the CI has no torch)
     from fastapi.testclient import TestClient
 
-    from nitobad import api
+    from nitomatch.core import api
+    from nitomatch.sports.badminton import api as badminton
 
     body = {
         "key": "a1",
@@ -148,11 +165,11 @@ def test_the_replay_of_lent_files_is_for_the_service_only(tmp_path, monkeypatch)
         "t1": 6.0,
     }
     client = TestClient(api.app)
-    monkeypatch.setattr(api, "SERVICE_TOKEN", None)
+    service_token(None)
     assert client.post("/api/replay/lent", json=body).status_code == 404  # the local app
 
-    monkeypatch.setattr(api, "SERVICE_TOKEN", "s3cret")
-    monkeypatch.setattr(api, "LENT_DIR", tmp_path)
+    service_token("s3cret")
+    monkeypatch.setattr(badminton, "LENT_DIR", tmp_path)
     auth = {"Authorization": "Bearer s3cret"}
     assert client.post("/api/replay/lent", json=body).status_code == 401
 
@@ -161,11 +178,13 @@ def test_the_replay_of_lent_files_is_for_the_service_only(tmp_path, monkeypatch)
         (folder / "stats.json").write_text(json.dumps({"events": {"hits": []}}), encoding="utf-8")
 
     built = []
-    monkeypatch.setattr(api.service, "fetch_lent", fetch)
-    monkeypatch.setattr(api.replay, "build", lambda d, stats, t0, t1: built.append((d.name, t0, t1)) or {"ok": 1})
-    r = client.post("/api/replay/lent", json=body, headers=auth)
-    assert r.status_code == 200 and r.json() == {"ok": 1}
-    assert built == [("a1", 2.0, 6.0)]
+    monkeypatch.setattr(badminton.service, "fetch_lent", fetch)
+    monkeypatch.setattr(badminton.replay, "build", lambda d, stats, t0, t1: built.append((d.name, t0, t1)) or {"ok": 1})
+    # 不带运动前缀的地址是兼容副本，带前缀的才是正式地址：两个都要通
+    for path in ("/api/replay/lent", "/api/badminton/replay/lent"):
+        r = client.post(path, json=body, headers=auth)
+        assert r.status_code == 200 and r.json() == {"ok": 1}
+    assert built == [("a1", 2.0, 6.0)] * 2
 
     assert client.post("/api/replay/lent", json={**body, "key": "../x"}, headers=auth).status_code == 422
     assert (
@@ -174,20 +193,21 @@ def test_the_replay_of_lent_files_is_for_the_service_only(tmp_path, monkeypatch)
     assert client.post("/api/replay/lent", json={**body, "t1": 1.0}, headers=auth).status_code == 400
 
 
-def test_the_export_of_lent_files_needs_the_service_token(tmp_path, monkeypatch):
+def test_the_export_of_lent_files_needs_the_service_token(tmp_path, monkeypatch, service_token):
     pytest.importorskip("torch")
     from fastapi.testclient import TestClient
 
-    from nitobad import api
+    from nitomatch.core import api
+    from nitomatch.sports.badminton import api as badminton
 
     body = {"key": "a1", "kind": "match", "stats": "https://s/stats.json"}
     client = TestClient(api.app)
-    monkeypatch.setattr(api, "SERVICE_TOKEN", None)
+    service_token(None)
     assert client.post("/api/export/lent", json=body).status_code == 404  # the local app
 
-    monkeypatch.setattr(api, "SERVICE_TOKEN", "s3cret")
-    monkeypatch.setattr(api, "LENT_DIR", tmp_path / "lent")
-    monkeypatch.setattr(api, "DATA_DIR", tmp_path)
+    service_token("s3cret")
+    monkeypatch.setattr(badminton, "LENT_DIR", tmp_path / "lent")
+    monkeypatch.setattr(badminton, "DATA_DIR", tmp_path)
     auth = {"Authorization": "Bearer s3cret"}
     assert client.post("/api/export/lent", json=body).status_code == 401
 
@@ -196,7 +216,7 @@ def test_the_export_of_lent_files_needs_the_service_token(tmp_path, monkeypatch)
         if "stats.json" in links:
             (folder / "stats.json").write_text(json.dumps({"players": []}), encoding="utf-8")
 
-    monkeypatch.setattr(api.service, "fetch_lent", fetch)
+    monkeypatch.setattr(badminton.service, "fetch_lent", fetch)
     r = client.post("/api/export/lent", json=body, headers=auth)
     assert r.status_code == 200 and r.json()["sport"] == "badminton"
     assert client.post("/api/export/lent", json={**body, "stats": None}, headers=auth).status_code == 400

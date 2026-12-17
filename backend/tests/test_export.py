@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from nitobad import exchange
-from nitobad.export import STAT_KEYS, match_document
-from nitobad.jobs import JobStore
+from nitomatch.sports.badminton import exchange
+from nitomatch.sports.badminton.export import STAT_KEYS, match_document
+from nitomatch.core.jobs import JobStore
 from nitomatch.exchange import BundleError
 
 SCHEMA = Path(__file__).parents[2] / "schema" / "badminton.match.schema.json"
@@ -226,12 +226,12 @@ class Engine:
 def a_job(store: JobStore, monkeypatch, width: int = 1920) -> str:
     """A job as dropping a video makes it, without a real video."""
     monkeypatch.setattr(
-        "nitobad.jobs.probe",
+        "nitomatch.core.jobs.probe",
         lambda path: {"width": width, "height": 1080, "fps": 30.0, "duration_s": 30.0, "n_frames": 900},
     )
     import numpy as np
 
-    monkeypatch.setattr("nitobad.jobs.read_frame", lambda path, t: np.zeros((108, 192, 3), np.uint8))
+    monkeypatch.setattr("nitomatch.core.jobs.read_frame", lambda path, t: np.zeros((108, 192, 3), np.uint8))
     return store.create("final.mp4", io.BytesIO(b"not a real video"))["id"]
 
 

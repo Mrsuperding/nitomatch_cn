@@ -1,4 +1,4 @@
-"""The per-frame tables of a finished analysis (nitobad/frames_export.py): the same files the
+"""The per-frame tables of a finished analysis (backend/nitomatch/sports/badminton/frames_export.py): the same files the
 pipeline writes (tracks.npz, scene.npz, shuttle.npy, stats.json), made up — no video, no model,
 nothing recomputed. The Excel workbook is the API's default download, so it is read back."""
 
@@ -9,8 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-from nitobad import frames_export
-from nitobad.replay import DEFAULT_REL
+from nitomatch.sports.badminton import frames_export
+from nitomatch.sports.badminton.replay import DEFAULT_REL
 
 FPS, N = 30.0, 90
 

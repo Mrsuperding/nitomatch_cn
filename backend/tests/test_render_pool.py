@@ -1,4 +1,4 @@
-"""Drawing frames on several processes (nitobad/render_pool.py): every frame comes out once, in
+"""Drawing frames on several processes (backend/nitomatch/core/render_pool.py): every frame comes out once, in
 order, drawn, whatever order the workers finish in; an error in a worker reaches the caller."""
 
 import time
@@ -6,7 +6,7 @@ import time
 import numpy as np
 import pytest
 
-from nitobad.render_pool import RenderPool, fit_shared_memory, shared_memory_room, workers_for
+from nitomatch.core.render_pool import RenderPool, fit_shared_memory, shared_memory_room, workers_for
 
 SHAPE = (6, 8, 3)
 

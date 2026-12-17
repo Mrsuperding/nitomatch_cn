@@ -3,8 +3,8 @@ decoding takes from them."""
 
 import numpy as np
 
-from nitobad.court import COURT_WIDTH, NET_Y
-from nitobad.events import LONELY_SINGLES_SETUP_P, EventAnalyzer, Hit, Rally
+from nitomatch.sports.badminton.court import COURT_WIDTH, NET_Y
+from nitomatch.sports.badminton.events import LONELY_SINGLES_SETUP_P, EventAnalyzer, Hit, Rally
 
 FPS = 30.0
 MID = COURT_WIDTH / 2

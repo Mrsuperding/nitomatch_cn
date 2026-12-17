@@ -1,8 +1,8 @@
-"""Court orientation (nitobad/court.py): the click order of the corners must not mirror the court."""
+"""Court orientation (backend/nitomatch/sports/badminton/court.py): the click order of the corners must not mirror the court."""
 
 import numpy as np
 
-from nitobad.court import Court
+from nitomatch.sports.badminton.court import Court
 
 # corners of a court seen from behind side A, in the expected order (side A baseline left -> right, ...)
 PROPER = np.array([[400.0, 900.0], [1500.0, 900.0], [1250.0, 300.0], [650.0, 300.0]])
@@ -25,7 +25,7 @@ def test_side_a_right_is_plus_x():
 def test_players_keep_their_numbers_when_clicked_the_other_way():
     from types import SimpleNamespace
 
-    from nitobad.tracker import initial_players
+    from nitomatch.sports.badminton.tracker import initial_players
 
     def people(court):
         feet = np.array([[500.0, 850.0], [1300.0, 850.0], [800.0, 350.0], [1100.0, 350.0]])

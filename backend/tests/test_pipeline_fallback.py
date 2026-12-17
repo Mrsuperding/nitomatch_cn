@@ -3,8 +3,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from nitobad import pipeline
-from nitobad.takes import Takes
+from nitomatch.sports.badminton import pipeline
+from nitomatch.sports.badminton.takes import Takes
 
 
 def _no_players():

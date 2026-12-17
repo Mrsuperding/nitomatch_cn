@@ -1,11 +1,11 @@
-"""Choice of the compute device and of the video encoder (nitobad/device.py, encoders.py).
+"""Choice of the compute device and of the video encoder (backend/nitomatch/core/device.py, encoders.py).
 
 Pure logic: runs without PyTorch, a graphics card or ffmpeg."""
 
 import pytest
 
-from nitobad import encoders
-from nitobad.device import Device, choose
+from nitomatch.core import encoders
+from nitomatch.core.device import Device, choose
 
 
 def test_auto_takes_the_first_accelerator_then_the_cpu():

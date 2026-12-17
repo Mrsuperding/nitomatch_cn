@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from nitobad.events import Hit
-from nitobad.hud import SHUTTLE_TRAIL_S, SMASH_RADAR_S, HudOptions, radar_smash, shuttle_trail
+from nitomatch.sports.badminton.events import Hit
+from nitomatch.sports.badminton.hud import SHUTTLE_TRAIL_S, SMASH_RADAR_S, HudOptions, radar_smash, shuttle_trail
 
 FPS = 30.0
 

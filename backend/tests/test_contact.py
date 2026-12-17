@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from nitobad.events import CONTACT_G, EventAnalyzer
-from nitobad.trajectory import simulate
+from nitomatch.sports.badminton.events import CONTACT_G, EventAnalyzer
+from nitomatch.sports.badminton.trajectory import simulate
 
 FPS = 60.0
 PX_PER_M = 60.0  # the scale assumed when no player is near (1080p)

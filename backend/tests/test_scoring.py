@@ -1,8 +1,8 @@
-"""Score decoder (nitobad/scoring.py): pure Python, runs without the models or a GPU."""
+"""Score decoder (backend/nitomatch/sports/badminton/scoring.py): pure Python, runs without the models or a GPU."""
 
 import pytest
 
-from nitobad.scoring import Candidate, check_sequence, decode, game_over, parse_scores
+from nitomatch.sports.badminton.scoring import Candidate, check_sequence, decode, game_over, parse_scores
 
 
 def test_parse_scores():

@@ -56,4 +56,4 @@ VOLUME ["/app/data", "/app/backend/models"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
 # 权重在首次启动时下载到 models 卷（之后保留）
-CMD ["sh", "-c", "python scripts/download_models.py --optional && cd backend && exec uvicorn nitobad.api:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python scripts/download_models.py --optional && cd backend && exec uvicorn nitomatch.core.api:app --host 0.0.0.0 --port 8000"]

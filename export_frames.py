@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 
-from nitobad.replay import _smooth, body_3d, load_camera  # noqa: E402
+from nitomatch.sports.badminton.replay import _smooth, body_3d, load_camera  # noqa: E402
 
 JOINTS = (
     "nose",

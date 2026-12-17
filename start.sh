@@ -29,4 +29,4 @@ fi
 
 echo "NitoMatch: http://localhost:8000 （手机上的地址见设置页）"
 cd backend
-exec .venv/bin/python -m uvicorn nitobad.api:app --host 0.0.0.0 --port 8000
+exec .venv/bin/python -m uvicorn nitomatch.core.api:app --host 0.0.0.0 --port 8000

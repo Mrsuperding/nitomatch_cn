@@ -1,6 +1,6 @@
 # 启动 NitoMatch 后端（Windows）。
 # 作用：先把本机的 ffmpeg 目录加进 PATH，再起 uvicorn，日志同时写入 data\api.log。
-# 原因：nitobad\video\ffmpeg_bin() 只通过 shutil.which("ffmpeg") 找 ffmpeg，
+# 原因：nitomatch\core\video\ffmpeg_bin() 只通过 shutil.which("ffmpeg") 找 ffmpeg，
 #       进程的 PATH 里没有它就会报 "ffmpeg not found in PATH"。
 # 用法：右键“使用 PowerShell 运行”，或在终端里执行 ./start-backend.ps1
 
@@ -24,4 +24,4 @@ $log = Join-Path $root 'data\api.log'
 Set-Location (Join-Path $root 'backend')
 Write-Host "后端: http://127.0.0.1:8000   日志: $log" -ForegroundColor Cyan
 
-& $py -m uvicorn nitobad.api:app --port 8000 2>&1 | Tee-Object -FilePath $log -Append
+& $py -m uvicorn nitomatch.core.api:app --port 8000 2>&1 | Tee-Object -FilePath $log -Append

@@ -40,7 +40,7 @@ repos:
         name: 版本号一致（package.json / version.py / pyproject.toml）
         entry: python scripts/check_version.py
         language: system
-        files: ^(frontend/package\.json|backend/nitobad/version\.py|pyproject\.toml)$
+        files: ^(frontend/package\.json|backend/nitomatch/core/version\.py|pyproject\.toml)$
         pass_filenames: false
 
       - id: commit-message

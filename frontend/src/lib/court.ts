@@ -1,4 +1,4 @@
-// Badminton court model (BWF, metres) + homography helpers (mirrors backend/nitobad/court.py)
+// Badminton court model (BWF, metres) + homography helpers (mirrors backend/nitomatch/sports/badminton/court.py)
 import type { Point } from './api'
 
 export const COURT_LENGTH = 13.4

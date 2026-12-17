@@ -151,6 +151,8 @@ export interface MemoryReport {
 export interface Job {
   id: string
   filename: string
+  /** the sport this video is analysed as (always "badminton" in this version) */
+  sport: 'badminton'
   created_at: number
   updated_at: number
   started_at?: number
@@ -504,6 +506,12 @@ async function json<T>(res: Response): Promise<T> {
 const post = (url: string, body: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
+/** The sport this interface analyses. Its routes are under /api/<sport>; the server also serves them
+ *  without the prefix (/api/jobs...) for clients that predate it. Health, network addresses and image
+ *  assets are the same for every sport and stay under /api. */
+const SPORT = 'badminton'
+const base = `/api/${SPORT}`
+
 /** Message of the error when a request got no answer at all: the server is not running. */
 export const NO_ANSWER = 'network error'
 
@@ -512,55 +520,56 @@ export const api = {
     fetch('/api/health').then((r) => json<{ ok: boolean; gpu: boolean; device: string; shuttle_model: boolean }>(r)),
   /** the LAN addresses this server can be reached at from other devices */
   network: () => fetch('/api/network').then((r) => json<{ port: number; addresses: string[]; urls: string[] }>(r)),
-  jobs: () => fetch('/api/jobs').then((r) => json<Job[]>(r)),
+  jobs: () => fetch(`${base}/jobs`).then((r) => json<Job[]>(r)),
   /** everything the analysis knows about [t0, t1] (s) in 3D, for the replay */
   replay: (id: string, t0: number, t1: number) =>
-    fetch(`/api/jobs/${id}/replay?t0=${t0.toFixed(2)}&t1=${t1.toFixed(2)}`).then((r) => json<ReplayScene>(r)),
-  job: (id: string) => fetch(`/api/jobs/${id}`).then((r) => json<Job>(r)),
+    fetch(`${base}/jobs/${id}/replay?t0=${t0.toFixed(2)}&t1=${t1.toFixed(2)}`).then((r) => json<ReplayScene>(r)),
+  job: (id: string) => fetch(`${base}/jobs/${id}`).then((r) => json<Job>(r)),
   /** `pending`: the job was being analysed; it is deleted once the analysis has stopped (seconds) */
   remove: (id: string) =>
-    fetch(`/api/jobs/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean; pending: boolean }>(r)),
+    fetch(`${base}/jobs/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean; pending: boolean }>(r)),
   /** Stop the analysis of a job (queued or processing); answers the job as it is afterwards. */
-  cancel: (id: string) => fetch(`/api/jobs/${id}/cancel`, { method: 'POST' }).then((r) => json<Job>(r)),
-  stats: (id: string) => fetch(`/api/jobs/${id}/stats`).then((r) => json<Stats>(r)),
+  cancel: (id: string) => fetch(`${base}/jobs/${id}/cancel`, { method: 'POST' }).then((r) => json<Job>(r)),
+  stats: (id: string) => fetch(`${base}/jobs/${id}/stats`).then((r) => json<Stats>(r)),
   /** the analysis in NitoMatch's public format (docs/match-format.md) */
-  matchFile: (id: string) => fetch(`/api/jobs/${id}/match.json`).then((r) => json<MatchFile>(r)),
-  matchFileUrl: (id: string) => `/api/jobs/${id}/match.json?download=true`,
+  matchFile: (id: string) => fetch(`${base}/jobs/${id}/match.json`).then((r) => json<MatchFile>(r)),
+  matchFileUrl: (id: string) => `${base}/jobs/${id}/match.json?download=true`,
   /** the analysis frame by frame: time, poses, speeds, racket-hand speed and the shuttle, as .xlsx or .csv */
-  framesUrl: (id: string, kind: 'xlsx' | 'frames' | 'hits' | 'poses' = 'xlsx') => `/api/jobs/${id}/export?kind=${kind}`,
+  framesUrl: (id: string, kind: 'xlsx' | 'frames' | 'hits' | 'poses' = 'xlsx') =>
+    `${base}/jobs/${id}/export?kind=${kind}`,
   /** the analysis as one file for another computer: its preparation, its results or everything */
-  bundleUrl: (id: string, kind: 'setup' | 'results' | 'analysis') => `/api/jobs/${id}/bundle?kind=${kind}`,
+  bundleUrl: (id: string, kind: 'setup' | 'results' | 'analysis') => `${base}/jobs/${id}/bundle?kind=${kind}`,
   /** a bundle brought into this analysis (the same video, dropped here): answers the job as it is then */
   importBundle: (id: string, file: File) =>
-    fetch(`/api/jobs/${id}/import`, { method: 'PUT', body: file }).then((r) => json<Job>(r)),
+    fetch(`${base}/jobs/${id}/import`, { method: 'PUT', body: file }).then((r) => json<Job>(r)),
   snap: (id: string, corners: Point[], t: number) =>
-    post(`/api/jobs/${id}/court/snap`, { corners, t }).then((r) =>
+    post(`${base}/jobs/${id}/court/snap`, { corners, t }).then((r) =>
       json<{ corners: Point[]; score: number; score_before: number }>(r),
     ),
   camera: (id: string, corners: Point[], focal: number | null) =>
-    post(`/api/jobs/${id}/court/camera`, { corners, focal }).then((r) => json<CameraInfo>(r)),
+    post(`${base}/jobs/${id}/court/camera`, { corners, focal }).then((r) => json<CameraInfo>(r)),
   /** Court corners and player slots from a photo taken before recording (the raw image as the body). */
   calibratePhoto: (id: string, file: File) =>
-    fetch(`/api/jobs/${id}/court/photo`, { method: 'PUT', body: file }).then((r) => json<PhotoCalibration>(r)),
+    fetch(`${base}/jobs/${id}/court/photo`, { method: 'PUT', body: file }).then((r) => json<PhotoCalibration>(r)),
   /** Whether the video's frame at `t` (or this live picture) is still the view of that photo. */
   verifyPhoto: (id: string, src: Blob | number) =>
     fetch(
-      typeof src === 'number' ? `/api/jobs/${id}/court/verify?t=${src}` : `/api/jobs/${id}/court/verify`,
+      typeof src === 'number' ? `${base}/jobs/${id}/court/verify?t=${src}` : `${base}/jobs/${id}/court/verify`,
       typeof src === 'number' ? { method: 'POST' } : { method: 'POST', body: src },
     ).then((r) => json<{ ok: boolean; inliers: number; ratio: number; homography: number[][] | null }>(r)),
   preview: (id: string, corners: Point[], mode: Mode, t: number) =>
-    post(`/api/jobs/${id}/players/preview`, { corners, mode, t }).then((r) =>
+    post(`${base}/jobs/${id}/players/preview`, { corners, mode, t }).then((r) =>
       json<{ ok: boolean; players: PreviewPlayer[]; detections?: PreviewPerson[] }>(r),
     ),
-  start: (id: string, settings: JobSettings) => post(`/api/jobs/${id}/start`, settings).then((r) => json<Job>(r)),
+  start: (id: string, settings: JobSettings) => post(`${base}/jobs/${id}/start`, settings).then((r) => json<Job>(r)),
   /** the results computed again with what the owner corrects (seconds: the video is not drawn again) */
   correct: (id: string, changes: Partial<JobSettings>) =>
-    post(`/api/jobs/${id}/correct`, changes).then((r) => json<Job>(r)),
+    post(`${base}/jobs/${id}/correct`, changes).then((r) => json<Job>(r)),
   /** the HUD video drawn again from the corrected results */
-  redraw: (id: string) => post(`/api/jobs/${id}/render`, {}).then((r) => json<Job>(r)),
+  redraw: (id: string) => post(`${base}/jobs/${id}/render`, {}).then((r) => json<Job>(r)),
   /** The real HUD on a frame of the video (JPEG blob), for the live preview. */
   async hudPreview(id: string, req: HudPreviewRequest, signal?: AbortSignal): Promise<Blob> {
-    const r = await fetch(`/api/jobs/${id}/hud/preview`, {
+    const r = await fetch(`${base}/jobs/${id}/hud/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(req),
@@ -575,15 +584,17 @@ export const api = {
     return json(await fetch('/api/assets/logo', { method: 'POST', body: form }))
   },
   assetUrl: (assetId: string) => `/api/assets/${assetId}.png`,
-  templates: () => fetch('/api/hud/templates').then((r) => json<HudTemplate[]>(r)),
+  templates: () => fetch(`${base}/hud/templates`).then((r) => json<HudTemplate[]>(r)),
   saveTemplate: (name: string, hud: HudSettings) =>
-    post('/api/hud/templates', { name, hud }).then((r) => json<HudTemplate[]>(r)),
+    post(`${base}/hud/templates`, { name, hud }).then((r) => json<HudTemplate[]>(r)),
   deleteTemplate: (name: string) =>
-    fetch(`/api/hud/templates/${encodeURIComponent(name)}`, { method: 'DELETE' }).then((r) => json<HudTemplate[]>(r)),
-  frameUrl: (id: string, t: number) => `/api/jobs/${id}/frame?t=${t.toFixed(2)}`,
-  thumbUrl: (id: string) => `/api/jobs/${id}/thumbnail`,
-  videoUrl: (id: string, v?: number) => `/api/jobs/${id}/video${v ? `?v=${v}` : ''}`,
-  downloadUrl: (id: string) => `/api/jobs/${id}/video?download=true`,
+    fetch(`${base}/hud/templates/${encodeURIComponent(name)}`, { method: 'DELETE' }).then((r) =>
+      json<HudTemplate[]>(r),
+    ),
+  frameUrl: (id: string, t: number) => `${base}/jobs/${id}/frame?t=${t.toFixed(2)}`,
+  thumbUrl: (id: string) => `${base}/jobs/${id}/thumbnail`,
+  videoUrl: (id: string, v?: number) => `${base}/jobs/${id}/video${v ? `?v=${v}` : ''}`,
+  downloadUrl: (id: string) => `${base}/jobs/${id}/video?download=true`,
 
   /** Upload with progress (fetch has no upload progress events). */
   upload(file: File, onProgress: (frac: number) => void): Promise<Job> {
@@ -607,7 +618,7 @@ export const api = {
         }
       }
       xhr.onerror = () => reject(new Error(NO_ANSWER))
-      xhr.open('POST', '/api/jobs')
+      xhr.open('POST', `${base}/jobs`)
       xhr.send(form)
     })
   },

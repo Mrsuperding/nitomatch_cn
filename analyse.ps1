@@ -14,5 +14,5 @@ if (-not (Test-Path $py)) {
 # the engine is found through PYTHONPATH so that the paths you type stay relative to the
 # folder you are in
 $env:PYTHONPATH = "$root\backend"
-& $py -m nitobad.cli @args
+& $py -m nitomatch.cli @args
 exit $LASTEXITCODE

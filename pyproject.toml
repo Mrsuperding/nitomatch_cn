@@ -33,7 +33,9 @@ Issues = "https://github.com/Mrsuperding/nitomatch_cn/issues"
 # 运行时不通过 pip 安装本项目（setup.ps1 直接装 requirements.txt），这里只声明打包范围，
 # 让 `pip install -e .` 也能用
 package-dir = { "" = "backend" }
-packages = ["nitobad", "nitomatch"]
+# 子包要逐个列出（setuptools 不会自动包含）：nitomatch.core 是核心，nitomatch.sports.<运动> 是各运动；
+# nitobad 是旧包名的兼容层
+packages = ["nitobad", "nitomatch", "nitomatch.core", "nitomatch.sports", "nitomatch.sports.badminton"]
 
 [tool.mypy]
 python_version = "3.12"

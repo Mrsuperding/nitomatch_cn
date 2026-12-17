@@ -7,7 +7,7 @@
       "runtimeArgs": [
         "-m",
         "uvicorn",
-        "nitobad.api:app",
+        "nitomatch.core.api:app",
         "--app-dir",
         "backend",
         "--port",

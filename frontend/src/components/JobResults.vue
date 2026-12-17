@@ -404,8 +404,8 @@ const metricsOf = (pid: number, group: MetricGroup) => {
               </thead>
               <tbody>
                 <tr v-for="r in ev.rallies" :key="r.key">
-                  <td class="num">{{ r.index + 1 }}</td>
-                  <td>
+                  <td class="num c-n">{{ r.index + 1 }}</td>
+                  <td class="c-time">
                     <div class="acts">
                       <button class="btn sm ghost" :title="t('rallies.play')" @click="seek(r.start_t)">
                         ▶ {{ fmtDuration(r.start_t) }}
@@ -416,8 +416,12 @@ const metricsOf = (pid: number, group: MetricGroup) => {
                     </div>
                     <div class="small muted">{{ n(r.duration_s, { maximumFractionDigits: 1 }) }} s</div>
                   </td>
-                  <td class="num">{{ r.shots }}</td>
-                  <td>
+                  <td class="num c-shots">
+                    <span class="cl">{{ t('rallies.col.shots') }}</span>{{ r.shots }}
+                  </td>
+                  <td class="c-seq">
+                    <!-- the column's name: shown only where the table has become a stack of cards (a phone) -->
+                    <span class="cl">{{ t('rallies.col.sequence') }}</span>
                     <div class="seq">
                       <span
                         v-for="(h, k) in r.hits"
@@ -432,7 +436,8 @@ const metricsOf = (pid: number, group: MetricGroup) => {
                       </span>
                     </div>
                   </td>
-                  <td>
+                  <td class="c-winner">
+                    <span class="cl">{{ t('rallies.col.winner') }}</span>
                     <span
                       v-if="!editable"
                       class="winner-ro"
@@ -461,7 +466,8 @@ const metricsOf = (pid: number, group: MetricGroup) => {
                       <option value="-1">{{ t('rallies.none') }}</option>
                     </select>
                   </td>
-                  <td class="small" :class="{ muted: !r.confident }">
+                  <td class="small c-reason" :class="{ muted: !r.confident }">
+                    <span class="cl">{{ t('rallies.col.reason') }}</span>
                     {{ t('rallies.reason.' + r.reason) }}
                     <span
                       v-if="r.landing_source === '3d' && r.reason !== 'manual'"
@@ -470,7 +476,8 @@ const metricsOf = (pid: number, group: MetricGroup) => {
                       >3D</span
                     >
                   </td>
-                  <td class="num score-cell">
+                  <td class="num score-cell c-score">
+                    <span class="cl">{{ t('rallies.col.score') }}</span>
                     <span :style="{ color: teamColor(0) }">{{ r.score_after[0] }}</span> -
                     <span :style="{ color: teamColor(1) }">{{ r.score_after[1] }}</span>
                   </td>
@@ -675,47 +682,8 @@ const metricsOf = (pid: number, group: MetricGroup) => {
             :style="{ '--c': teamColor(team.side) }"
           >
             <div class="kicker">{{ team.name }}</div>
-            <div class="balance">
-              <div>
-                <div class="small muted">{{ t('coach.won') }}</div>
-                <ul class="tally">
-                  <li>
-                    <b>{{ team.won.winner }}</b> {{ t('coach.tally.winners', team.won.winner) }}
-                  </li>
-                  <li>
-                    <b>{{ team.won.unforced_error + team.won.forced_error }}</b>
-                    {{ t('coach.tally.oppErrors', team.won.unforced_error + team.won.forced_error) }}
-                  </li>
-                  <li v-if="team.won.unknown" class="muted">
-                    <b>{{ team.won.unknown }}</b> {{ t('coach.tally.unknown', team.won.unknown) }}
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <div class="small muted">{{ t('coach.lost') }}</div>
-                <ul class="tally">
-                  <li>
-                    <b>{{ team.lost.winner }}</b> {{ t('coach.tally.oppWinners', team.lost.winner) }}
-                  </li>
-                  <li>
-                    <b>{{ team.lost.unforced_error }}</b> {{ t('coach.tally.unforced', team.lost.unforced_error) }}
-                  </li>
-                  <li>
-                    <b>{{ team.lost.forced_error }}</b> {{ t('coach.tally.forced', team.lost.forced_error) }}
-                  </li>
-                  <li v-if="team.lost.unknown" class="muted">
-                    <b>{{ team.lost.unknown }}</b> {{ t('coach.tally.unknown', team.lost.unknown) }}
-                  </li>
-                </ul>
-              </div>
-            </div>
 
-            <div v-if="teamMetrics(team.metrics).length" class="metrics">
-              <div v-for="m in teamMetrics(team.metrics)" :key="m.key" :title="t(`coach.tmh.${m.key}`)">
-                <b>{{ m.value }}</b><span>{{ t(`coach.tm.${m.key}`) }}</span>
-              </div>
-            </div>
-
+            <!-- what to do comes first; the figures it rests on are folded away below -->
             <h3>{{ t('coach.priorities') }}</h3>
             <ol v-if="team.priorities.length" class="items">
               <li v-for="it in team.priorities" :key="it.id + it.pid" class="item tip">
@@ -784,6 +752,49 @@ const metricsOf = (pid: number, group: MetricGroup) => {
               </li>
             </ul>
             <p v-else class="small muted">{{ t('coach.noStrengths') }}</p>
+
+            <details class="numbers">
+              <summary class="small muted">{{ t('coach.balance') }}</summary>
+              <div class="balance">
+                <div>
+                  <div class="small muted">{{ t('coach.won') }}</div>
+                  <ul class="tally">
+                    <li>
+                      <b>{{ team.won.winner }}</b> {{ t('coach.tally.winners', team.won.winner) }}
+                    </li>
+                    <li>
+                      <b>{{ team.won.unforced_error + team.won.forced_error }}</b>
+                      {{ t('coach.tally.oppErrors', team.won.unforced_error + team.won.forced_error) }}
+                    </li>
+                    <li v-if="team.won.unknown" class="muted">
+                      <b>{{ team.won.unknown }}</b> {{ t('coach.tally.unknown', team.won.unknown) }}
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <div class="small muted">{{ t('coach.lost') }}</div>
+                  <ul class="tally">
+                    <li>
+                      <b>{{ team.lost.winner }}</b> {{ t('coach.tally.oppWinners', team.lost.winner) }}
+                    </li>
+                    <li>
+                      <b>{{ team.lost.unforced_error }}</b> {{ t('coach.tally.unforced', team.lost.unforced_error) }}
+                    </li>
+                    <li>
+                      <b>{{ team.lost.forced_error }}</b> {{ t('coach.tally.forced', team.lost.forced_error) }}
+                    </li>
+                    <li v-if="team.lost.unknown" class="muted">
+                      <b>{{ team.lost.unknown }}</b> {{ t('coach.tally.unknown', team.lost.unknown) }}
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div v-if="teamMetrics(team.metrics).length" class="metrics">
+                <div v-for="m in teamMetrics(team.metrics)" :key="m.key" :title="t(`coach.tmh.${m.key}`)">
+                  <b>{{ m.value }}</b><span>{{ t(`coach.tm.${m.key}`) }}</span>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -843,16 +854,6 @@ const metricsOf = (pid: number, group: MetricGroup) => {
                 }}
               </span>
             </header>
-            <div v-for="g in GROUPS" :key="g">
-              <template v-if="metricsOf(p.pid, g).length">
-                <div class="small muted group">{{ t(`coach.group.${g}`) }}</div>
-                <div class="metrics">
-                  <div v-for="m in metricsOf(p.pid, g)" :key="m.key" :title="t(`coach.mh.${m.key}`)">
-                    <b>{{ m.value }}</b><span>{{ t(`coach.m.${m.key}`) }}</span>
-                  </div>
-                </div>
-              </template>
-            </div>
             <ul v-if="playerItems(p.pid).length" class="items">
               <li v-for="it in playerItems(p.pid)" :key="it.id" :class="['item', it.kind]">
                 <div class="item-head">
@@ -877,6 +878,19 @@ const metricsOf = (pid: number, group: MetricGroup) => {
               </li>
             </ul>
             <p v-else class="small muted">{{ t('coach.noItems') }}</p>
+            <details v-if="GROUPS.some((g) => metricsOf(p.pid, g).length)" class="numbers">
+              <summary class="small muted">{{ t('coach.measures') }}</summary>
+              <div v-for="g in GROUPS" :key="g">
+                <template v-if="metricsOf(p.pid, g).length">
+                  <div class="small muted group">{{ t(`coach.group.${g}`) }}</div>
+                  <div class="metrics">
+                    <div v-for="m in metricsOf(p.pid, g)" :key="m.key" :title="t(`coach.mh.${m.key}`)">
+                      <b>{{ m.value }}</b><span>{{ t(`coach.m.${m.key}`) }}</span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </details>
           </article>
         </div>
         <p class="small muted note">{{ t('coach.method') }}</p>
@@ -1200,28 +1214,45 @@ select.hand {
   color: var(--accent);
 }
 .conf.low {
-  color: var(--dim);
+  color: var(--muted);
 }
 .ev {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 5px;
+  gap: 6px;
+  margin-top: 6px;
 }
+/* "watch this moment": the one thing to do on an advice, so it is a real button, not a tag */
 .seek {
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 1px 8px;
+  min-height: 36px;
+  padding: 4px 14px;
   border-radius: 99px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
 }
 .seek:hover {
   border-color: var(--accent);
+}
+@media (hover: none), (pointer: coarse) {
+  .seek {
+    min-height: 44px;
+  }
+}
+/* the figures an advice rests on: open on demand, they are long to read through */
+.numbers {
+  margin-top: 2px;
+}
+.numbers > summary {
+  cursor: pointer;
+  padding: 6px 0;
 }
 .points {
   list-style: none;
@@ -1342,7 +1373,7 @@ select.hand {
   color: var(--muted);
 }
 .chip small {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--muted);
 }
 .strokes-head {
@@ -1373,6 +1404,13 @@ select.winner {
   min-height: 32px;
   border-left-width: 3px;
 }
+@media (hover: none), (pointer: coarse) {
+  select.winner,
+  select.hand,
+  .level-bar select {
+    min-height: 44px;
+  }
+}
 .score-cell {
   font-weight: 700;
   white-space: nowrap;
@@ -1398,5 +1436,86 @@ select.winner {
   border-left: 3px solid var(--line);
   border-radius: var(--radius);
   white-space: nowrap;
+}
+.cl {
+  display: none;
+}
+/* On a phone the table does not fit sideways (seven columns are twice the screen): each rally becomes a
+   card — who plays when and the score on the first line, the shots on the next ones — with the name of each
+   figure in front of it. */
+@media (max-width: 640px) {
+  .table-wrap {
+    overflow: visible;
+  }
+  .rtable {
+    min-width: 0;
+  }
+  .rtable thead {
+    display: none;
+  }
+  .rtable,
+  .rtable tbody {
+    display: block;
+  }
+  .rtable tbody tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      'n time score'
+      'shots shots shots'
+      'seq seq seq'
+      'winner winner reason';
+    align-items: center;
+    gap: 6px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(34, 56, 76, 0.6);
+  }
+  .rtable tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .rtable td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .c-n {
+    grid-area: n;
+    font-weight: 700;
+  }
+  .c-time {
+    grid-area: time;
+  }
+  .c-score {
+    grid-area: score;
+  }
+  .c-shots {
+    grid-area: shots;
+    text-align: left;
+  }
+  .c-seq {
+    grid-area: seq;
+  }
+  .c-winner {
+    grid-area: winner;
+  }
+  .c-reason {
+    grid-area: reason;
+    text-align: right;
+  }
+  .cl {
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .seq {
+    max-width: none;
+  }
+  select.winner {
+    width: 100%;
+  }
 }
 </style>

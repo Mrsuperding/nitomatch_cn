@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type HudPreviewRequest } from '../lib/api'
+import { explain } from '../lib/errors'
 
 /**
  * Live HUD preview: the backend draws the real HUD on a frame of the video,
@@ -13,7 +14,8 @@ const { t } = useI18n()
 
 const src = ref('')
 const loading = ref(false)
-const error = ref('')
+/** why the last preview could not be drawn (the error as it came: `explain` says it in words) */
+const error = ref<unknown>(null)
 const firstLoad = ref(true)
 let timer: number | undefined
 let ctrl: AbortController | null = null
@@ -30,10 +32,10 @@ async function refresh() {
     const url = URL.createObjectURL(blob)
     if (src.value) URL.revokeObjectURL(src.value)
     src.value = url
-    error.value = ''
+    error.value = null
     firstLoad.value = false
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') error.value = (e as Error).message
+    if ((e as Error).name !== 'AbortError') error.value = e
   } finally {
     if (ctrl === c) loading.value = false
   }
@@ -63,7 +65,7 @@ onBeforeUnmount(() => {
         <span class="small">{{ t('hud.previewFirst') }}</span>
       </div>
       <span v-else-if="loading" class="busy" :title="t('hud.previewBusy')" />
-      <div v-if="error && !src" class="overlay error">{{ error }}</div>
+      <div v-if="error && !src" class="overlay error">{{ explain(error, t).text }}</div>
     </div>
     <div class="bar">
       <div class="seg" role="radiogroup" :aria-label="t('hud.scene')">

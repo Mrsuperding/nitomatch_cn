@@ -727,4 +727,19 @@ canvas:active {
     margin-bottom: 5px;
   }
 }
+@media (hover: none), (pointer: coarse) {
+  .views button {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .help-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .bar input,
+  .bar select,
+  .speed {
+    min-height: 40px;
+  }
+}
 </style>

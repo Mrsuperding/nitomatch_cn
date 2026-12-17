@@ -1,5 +1,6 @@
 import type { ReplayScene } from './replay'
 import type { Lang } from '../i18n'
+import { ApiError } from './errors'
 
 export type JobStatus = 'uploaded' | 'queued' | 'processing' | 'done' | 'error' | 'cancelled'
 export type Mode = 'singles' | 'doubles'
@@ -498,7 +499,7 @@ async function json<T>(res: Response): Promise<T> {
     } catch {
       /* not json */
     }
-    throw new Error(msg)
+    throw new ApiError(msg, res.status)
   }
   return res.json() as Promise<T>
 }
@@ -614,7 +615,7 @@ export const api = {
           } catch {
             /* ignore */
           }
-          reject(new Error(msg))
+          reject(new ApiError(msg, xhr.status))
         }
       }
       xhr.onerror = () => reject(new Error(NO_ANSWER))

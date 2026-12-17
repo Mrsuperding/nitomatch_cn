@@ -64,9 +64,10 @@ onBeforeUnmount(() => clearTimeout(retry))
           :title="health?.device || t('app.offlineHint')"
         >
           <i class="dot" aria-hidden="true" />
-          <span class="server-text">{{
+          <span class="server-text long">{{
             offline ? t('app.offline') : health ? (health.gpu ? t('app.gpu') : t('app.cpu')) : '…'
           }}</span>
+          <span v-if="offline" class="server-text short">{{ t('settings.offline') }}</span>
         </span>
         <div class="seg lang-switch" role="group" :aria-label="t('app.language')">
           <button
@@ -146,6 +147,8 @@ onBeforeUnmount(() => clearTimeout(retry))
   display: flex;
   align-items: center;
   gap: 8px;
+  /* the whole height of the bar can be tapped, not only the letters */
+  align-self: stretch;
   color: var(--text);
   flex: none;
 }
@@ -158,12 +161,12 @@ onBeforeUnmount(() => clearTimeout(retry))
   color: var(--accent);
 }
 .beta {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #fff;
-  background: var(--accent);
+  background: var(--accent-button);
   border-radius: 99px;
   padding: 2px 7px;
 }
@@ -219,6 +222,9 @@ onBeforeUnmount(() => clearTimeout(retry))
   border-radius: 50%;
   background: var(--orange);
 }
+.server-text.short {
+  display: none;
+}
 .lang-switch button {
   padding: 6px 10px;
   font-size: 12px;
@@ -248,7 +254,7 @@ onBeforeUnmount(() => clearTimeout(retry))
   gap: 3px;
   min-height: 48px;
   color: rgba(235, 235, 245, 0.55);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   -webkit-tap-highlight-color: transparent;
 }
@@ -259,8 +265,7 @@ onBeforeUnmount(() => clearTimeout(retry))
   opacity: 0.65;
 }
 @media (max-width: 760px) {
-  .desktop-nav,
-  .lang-switch {
+  .desktop-nav {
     display: none;
   }
   .tabbar {
@@ -269,12 +274,32 @@ onBeforeUnmount(() => clearTimeout(retry))
   .app-bar-inner {
     height: 50px;
     padding: 0 calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
+    gap: 10px;
+  }
+  /* the language switch stays on a phone (it is the one setting people look for at once), more compact */
+  .lang-switch button {
+    padding: 6px 8px;
+    min-width: 44px;
   }
   .server-text {
     display: none;
   }
   .server-pill {
     padding: 6px;
+  }
+  /* offline is the one state that must be read at a glance: a red dot alone says too little.
+     The short word ("offline") fits beside the brand and the language switch; the long one does not. */
+  .server-pill.offline {
+    padding: 6px 10px;
+  }
+  .server-pill.offline .server-text.short {
+    display: inline;
+  }
+}
+/* not enough room for the brand, the badge, the server and three languages: the badge goes */
+@media (max-width: 480px) {
+  .beta {
+    display: none;
   }
 }
 </style>

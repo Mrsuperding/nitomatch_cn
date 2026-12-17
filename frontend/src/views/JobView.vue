@@ -7,6 +7,7 @@ import JobResults from '../components/JobResults.vue'
 import MatchHead from '../components/match/MatchHead.vue'
 import { api, fmtDuration, type Job, type JobSettings, type Stats } from '../lib/api'
 import { correctSeconds, type Corrections } from '../lib/corrections'
+import { explain } from '../lib/errors'
 import { about } from '../lib/review'
 
 const { t } = useI18n()
@@ -22,6 +23,26 @@ const applying = ref(false)
 const loadError = ref('')
 const now = ref(Date.now() / 1000)
 let timer: number | undefined
+
+/** The match at a glance, under the title on every tab: the score, the rallies, the longest one, the fastest smash. */
+const overview = computed(() => {
+  const ev = stats.value?.events
+  if (!ev) return null
+  const fastest = Math.max(0, ...Object.values(ev.players).map((p) => p.smash_max_kmh || 0))
+  return [
+    {
+      label: t('overview.score'),
+      value: `${ev.score_end[0]} – ${ev.score_end[1]}`,
+      sub: `${stats.value?.teams[0].name} · ${stats.value?.teams[1].name}`,
+    },
+    { label: t('overview.rallies'), value: String(ev.rally_count) },
+    { label: t('overview.longest'), value: t('overview.shots', { n: ev.longest_rally_shots }) },
+    {
+      label: t('overview.fastest'),
+      value: fastest ? `${Math.round(fastest)} ${t('overview.kmh')}` : '—',
+    },
+  ]
+})
 
 const active = (j: Job | null) => !!j && ['queued', 'processing'].includes(j.status)
 const running = computed(() => active(job.value))
@@ -60,6 +81,8 @@ const waitingFor = computed(() =>
 const fixNote = computed(() => (quick.value ? waitingFor.value : ''))
 const drawNote = computed(() => (drawing.value ? waitingFor.value : ''))
 const memory = computed(() => job.value?.error_memory ?? null)
+/** why the analysis failed, in the words of the interface when the cause is known (the engine's own otherwise) */
+const failure = computed(() => explain(job.value?.error, t))
 
 async function poll() {
   now.value = Date.now() / 1000
@@ -237,6 +260,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         }}</RouterLink>
       </MatchHead>
 
+      <div v-if="overview" class="panel overview">
+        <div v-for="o in overview" :key="o.label" class="ov">
+          <div class="small muted">{{ o.label }}</div>
+          <div class="ov-value">{{ o.value }}</div>
+          <div v-if="o.sub" class="small muted">{{ o.sub }}</div>
+        </div>
+      </div>
+
       <!-- progress -->
       <section v-if="running && !inPlace" class="panel hud progress-panel">
         <div class="row between">
@@ -292,7 +323,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <pre class="error-box err">{{ job.error }}</pre>
           </details>
         </template>
-        <pre v-else class="error-box err">{{ job.error }}</pre>
+        <template v-else>
+          <p class="fix">{{ failure.text }}</p>
+          <details v-if="failure.raw">
+            <summary class="small muted">{{ t('errors.details') }}</summary>
+            <pre class="error-box err">{{ failure.raw }}</pre>
+          </details>
+        </template>
         <RouterLink :to="{ name: 'setup', params: { id } }" class="btn primary">{{ t('job.retry') }}</RouterLink>
       </section>
 
@@ -435,6 +472,36 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 }
 .head {
   margin-bottom: 18px;
+}
+/* the match at a glance: four figures side by side, wrapping in two lines on a phone */
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+.ov {
+  display: grid;
+  gap: 1px;
+  min-width: 72px;
+}
+.ov-value {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .overview {
+    gap: 10px 18px;
+  }
+  .ov {
+    flex: 1 1 40%;
+  }
+  .ov-value {
+    font-size: 18px;
+  }
 }
 .row {
   display: flex;

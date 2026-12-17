@@ -169,4 +169,14 @@ const SIGN: Record<ReviewMark, string> = { reviewed: '✓', pending: '●', fail
   border-radius: var(--radius);
   background: var(--bg-2);
 }
+/* a finger, not a mouse pointer: the row to tap and the pencil next to it grow to 44 points */
+@media (hover: none), (pointer: coarse) {
+  .go {
+    min-height: 44px;
+  }
+  .edit {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 </style>

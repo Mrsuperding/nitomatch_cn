@@ -5,6 +5,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Job, type MatchFile } from '../lib/api'
+import { explain } from '../lib/errors'
 import { download } from '../lib/exporting'
 import { zip } from '../lib/zip'
 
@@ -99,7 +100,7 @@ async function tables() {
           <a class="btn sm" :href="api.downloadUrl(job.id)">⬇ {{ t('dataExport.download') }}</a>
         </div>
       </div>
-      <div v-if="error" class="error-box">{{ error }}</div>
+      <div v-if="error" class="error-box">{{ explain(error, t).text }}</div>
     </section>
 
     <section class="panel">

@@ -13,8 +13,11 @@
   --line: rgba(84, 84, 88, 0.55);
   --text: #f5f5f7;
   --muted: rgba(235, 235, 245, 0.6);
-  --dim: rgba(235, 235, 245, 0.3);
+  /* the faintest text still reads at 4.5:1 on a panel (it was 0.3: hints were hard to read on a phone) */
+  --dim: rgba(235, 235, 245, 0.5);
   --accent: #0a84ff;
+  /* the accent as a button background: white text on it must reach 4.5:1 (the accent itself gives 3.6:1) */
+  --accent-button: #0071e3;
   --accent-2: #30d158;
   --purple: #bf5af2;
   --orange: #ff9f0a;
@@ -153,11 +156,11 @@ textarea {
   cursor: not-allowed;
 }
 .btn.primary {
-  background: var(--accent);
+  background: var(--accent-button);
   color: #fff;
 }
 .btn.primary:hover:not(:disabled) {
-  background: #1a8fff;
+  background: #1483ee;
 }
 .btn.ghost {
   background: transparent;
@@ -316,7 +319,7 @@ label.check input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
   padding: 4px 9px;
@@ -358,12 +361,35 @@ label.check input {
   gap: 16px;
 }
 
+/* On a touch screen every control is at least 44 x 44 points (the size of a fingertip), and the
+   keyboard shortcuts are not shown: there is no keyboard. */
 @media (hover: none), (pointer: coarse) {
   .btn {
     min-height: 44px;
   }
   .btn.sm {
-    min-height: 36px;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .btn.xs {
+    min-height: 40px;
+  }
+  select,
+  input[type='text'],
+  input[type='number'],
+  input[type='search'] {
+    min-height: 44px;
+  }
+  .seg button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  input[type='range'] {
+    height: 44px;
+    background: transparent;
+  }
+  kbd {
+    display: none;
   }
 }
 

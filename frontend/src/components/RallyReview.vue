@@ -365,4 +365,10 @@ const halfFinal = computed(
 .warn {
   color: var(--orange);
 }
+@media (hover: none), (pointer: coarse) {
+  .b3d {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 </style>

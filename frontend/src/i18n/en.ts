@@ -403,6 +403,23 @@ export default {
       details: 'Technical details',
     },
   },
+  errors: {
+    noPlayers:
+      'No frame shows every player on the court. Choose a moment when every player is clearly visible, click the four court corners again, and check singles or doubles.',
+    notFound: 'This analysis cannot be found: it may have been deleted.',
+    video: 'This video cannot be read. Check that the file is complete, or export it again as MP4 (H.264).',
+    server:
+      'The server ran into a problem ({status}). Try again in a moment; if it keeps happening, look at the window where NitoMatch runs on the computer.',
+    details: 'Technical details',
+  },
+  overview: {
+    score: 'Score',
+    rallies: 'Rallies',
+    longest: 'Longest rally',
+    shots: '{n} shots',
+    fastest: 'Fastest smash',
+    kmh: 'km/h',
+  },
   stats: {
     duration: 'Analysed duration',
     teamDistance: 'Total distance',
@@ -607,6 +624,8 @@ export default {
   stroke: { forehand: 'Forehand', backhand: 'Backhand', around_head: 'Around the head' },
   course: { straight: 'Straight', middle: 'Middle', cross: 'Cross' },
   contactHeight: { high: 'High contact', mid: 'Mid contact', low: 'Low contact', very_low: 'Very low contact' },
+  balance: 'How the points were won and lost',
+  measures: 'Measures',
   coach: {
     none: 'No coaching for this analysis: run it again (Settings → Start) to get it.',
     pair: 'Pair',

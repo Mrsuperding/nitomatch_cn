@@ -43,10 +43,12 @@ from nitomatch.core.api import (  # noqa: F401
     service_only,
     settings,
     socket,
-    spa,
     store,
     upload_logo,
 )
+
+# 没有重新导出 spa：它只在 frontend/dist 存在时才由 nitomatch.core.api 定义（挂界面文件的页面），
+# 在没有构建前端的机器上导入这个模块时它并不存在。
 from nitomatch.sports.badminton.api import (  # noqa: F401
     Annotated,
     BackgroundTask,

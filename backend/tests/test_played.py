@@ -3,8 +3,8 @@ shot) and the HUD line that says it."""
 
 import numpy as np
 
-from nitobad.events import EventAnalyzer, Hit, Rally, racket_hands
-from nitobad.i18n import shot_details, shot_label
+from nitomatch.sports.badminton.events import EventAnalyzer, Hit, Rally, racket_hands
+from nitomatch.sports.badminton.i18n import shot_details, shot_label
 
 
 class _Player:

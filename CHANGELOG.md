@@ -22,6 +22,8 @@
 
 ### 变更
 
+- **后端代码迁到 `nitomatch` 包。** 与运动无关的部分在 `nitomatch.core`（配置、设备、视频读写、取消、渲染进程池、人员姿态检测、任务存储、HTTP 接口的通用部分），羽毛球引擎在 `nitomatch.sports.badminton`，`nitomatch.sports` 是运动的注册表。整文件搬迁只改了导入语句，行为不变。新的入口：`uvicorn nitomatch.core.api:app`、`python -m nitomatch.cli`、`python -m nitomatch.worker`；启动脚本、Docker 镜像与 CI 已改用它们。旧的包名 `nitobad` 保留为兼容层（重新导出全部名字），已有脚本、缓存的分析结果和 `uvicorn nitobad.api:app` 继续可用。
+- **接口按运动分组。** 每个任务记着自己属于哪项运动（`sport`；迁移前建立的任务按羽毛球算），新增 `GET /api/sports`，羽毛球分析的接口在 `/api/badminton/...` 下；不带前缀的 `/api/...` 保留为同一套路由，旧客户端不受影响。界面改用带前缀的地址。
 - 项目名统一为 `nitomatch_cn`，`git clone` 地址修正为 `https://github.com/Mrsuperding/nitomatch_cn.git`。
 - 规则改为：代码注释、提交说明与文档使用中文，界面文案必须同时维护中文、英文、法文三语。
 - 移除足球与沙滩排球相关的模型与文档，本分支只保留羽毛球。

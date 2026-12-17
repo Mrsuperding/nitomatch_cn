@@ -47,6 +47,6 @@ $py = "$root\backend\.venv\Scripts\python.exe"
 Set-Location "$root\frontend"
 npm ci --no-audit --no-fund; Check "installing the interface"
 Set-Location "$root\backend"
-& $py -c "from nitobad import device; d = device.current(); print('Analysis will run on:', d.name if d.accelerated else 'the CPU (no usable graphics card found: slower)')"
+& $py -c "from nitomatch.core import device; d = device.current(); print('Analysis will run on:', d.name if d.accelerated else 'the CPU (no usable graphics card found: slower)')"
 Set-Location $root
 Write-Host "OK. Start NitoMatch with .\start.ps1, or analyse a video from the command line with .\analyse.ps1" -ForegroundColor Green

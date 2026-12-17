@@ -1,6 +1,6 @@
 """Shot type rules (EventAnalyzer._rule): what a flight looks like for each stroke."""
 
-from nitobad.events import EventAnalyzer, Hit, Rally
+from nitomatch.sports.badminton.events import EventAnalyzer, Hit, Rally
 
 R = Rally(index=0, start=0, end=100)
 EV = EventAnalyzer.__new__(EventAnalyzer)  # the rules need no video

@@ -2,7 +2,7 @@
 
 > 引擎细节说明。概览见 [README](../README.md)，安装见 [install.md](install.md)，代码组织见 [architecture.md](architecture.md)。
 >
-> 引擎代码目前仍在 Python 包 `nitobad`（`backend/nitobad/`），计划迁移为 `nitomatch.sports.badminton`。
+> 引擎代码在 Python 包 `nitomatch.sports.badminton`（`backend/nitomatch/sports/badminton/`），与运动无关的部分在 `nitomatch.core`；旧的包名 `nitobad` 保留为兼容层。
 
 ## 功能
 
@@ -44,7 +44,7 @@
 
 ### 命令行
 
-`analyse.ps1` / `analyse.sh` 不打开界面直接跑引擎（`backend/nitobad/cli.py`）：没给的参数会提问，球场四角在弹窗里点（无屏幕机器上改为输入坐标）。参数列表见 [install.md](install.md#命令行)。
+`analyse.ps1` / `analyse.sh` 不打开界面直接跑引擎（`backend/nitomatch/sports/badminton/cli.py`）：没给的参数会提问，球场四角在弹窗里点（无屏幕机器上改为输入坐标）。参数列表见 [install.md](install.md#命令行)。
 
 ```powershell
 .\analyse.ps1 C:\videos\match.mp4 --mode doubles --init-time 10 --final-score 21-15
@@ -55,10 +55,10 @@
 ## 引擎模块
 
 ```
-backend/nitobad/
+backend/nitomatch/sports/badminton/
   court.py         BWF 球场模型 + 图像↔米制单应
   court_detect.py  四角吸附到画出的边线（top-hat + 局部搜索）
-  detect.py        YOLO 姿态（GPU）、地面接触点、颜色描述子
+  （detect.py       YOLO 姿态（GPU）、地面接触点、颜色描述子——与运动无关，在 nitomatch/core/pose.py）
   tracker.py       离线跟踪：每方固定人数、不跨网、匈牙利匹配（地面距离 + 外观）、
                    前后向两遍，最后按服装把被交换的搭档名字换回来（Viterbi）
   analysis.py      轨迹清洗（跳变、离群）、速度、体能、区域、双打站位、stats JSON
@@ -73,9 +73,9 @@ backend/nitobad/
   hud.py           HUD 渲染（OpenCV + Pillow 文字精灵）：主题、颜色、元素、徽标
   hud_preview.py   实时 HUD 预览：在某一帧上真实渲染，模拟一个回合
   pipeline.py      检测 → 羽毛球 → 跟踪（含小球员/丢球员的放大检测）→ 事件 → 渲染（ffmpeg）
-  jobs.py, api.py  任务队列（一次一个、可取消）+ REST 接口
-  cancel.py        取消：队列设令牌，长循环里埋检查点
-  outputs.py       结果文件先写临时名，结束时统一落盘
+  api.py           羽毛球分析的 REST 路由（球场标定、开始分析、修正、统计、导出、三维回放）
+  engine.py        任务存储调用的入口（校验设置、运行流水线）
+  （任务队列、通用接口、取消、结果文件落盘与运动无关，在 nitomatch/core/：jobs.py、api.py、cancel.py、outputs.py）
 frontend/          Vue 3 + Vite + vue-i18n（zh/en/fr）
 knowledge/         羽毛球知识库（球路、站位、姿态、阈值与三语教练文案 coaching.yaml，可直接编辑）
 ```

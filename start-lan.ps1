@@ -81,7 +81,7 @@ if (-not $running) {
 if ('$ffmpegDir') { `$env:PATH = '$ffmpegDir;' + `$env:PATH }
 Set-Location -LiteralPath '$root\backend'
 Get-Content -LiteralPath '$root\.env' -ErrorAction SilentlyContinue | Where-Object { `$_ -match '^\s*[^#\s][^=]*=' } | ForEach-Object { `$kv = `$_ -split '=', 2; `$name = `$kv[0].Trim(); if (`$name -notmatch '^[A-Za-z0-9_]+$') { return }; if (-not (Test-Path ('env:' + `$name))) { Set-Item -Path ('env:' + `$name) -Value (`$kv[1].Trim().Trim('"').Trim("'")) } }
-& '$py' -m uvicorn nitobad.api:app --host 0.0.0.0 --port 8000 2>&1 | Tee-Object -FilePath '$log' -Append
+& '$py' -m uvicorn nitomatch.core.api:app --host 0.0.0.0 --port 8000 2>&1 | Tee-Object -FilePath '$log' -Append
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
     Start-Process powershell -ArgumentList '-NoExit', '-EncodedCommand', $encoded

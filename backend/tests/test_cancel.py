@@ -11,12 +11,12 @@ import cv2
 import numpy as np
 import pytest
 
-from nitobad.cancel import Background, Cancelled, CancelToken, cancellable, checkpoint, run_process
-from nitobad.config import settings
-from nitobad.outputs import StagedResult
-from nitobad.scoring import Candidate, decode
-from nitobad.takes import scan
-from nitobad.video import VideoWriter, prefetch
+from nitomatch.core.cancel import Background, Cancelled, CancelToken, cancellable, checkpoint, run_process
+from nitomatch.core.config import settings
+from nitomatch.core.outputs import StagedResult
+from nitomatch.sports.badminton.scoring import Candidate, decode
+from nitomatch.sports.badminton.takes import scan
+from nitomatch.core.video import VideoWriter, prefetch
 
 SLEEP = [sys.executable, "-c", "import time; time.sleep(60)"]
 

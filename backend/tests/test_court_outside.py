@@ -1,4 +1,4 @@
-"""Court corners out of the frame (nitobad/court.py, camera.py, court_detect.py).
+"""Court corners out of the frame (backend/nitomatch/sports/badminton/court.py, camera.py, court_detect.py).
 
 A camera close to the court does not see every corner: the setup page lets the user place such a
 corner by eye in a margin around the picture, so its pixel is negative or beyond the width / height.
@@ -12,9 +12,9 @@ import cv2
 import numpy as np
 import pytest
 
-from nitobad.camera import Camera
-from nitobad.court import COURT_CORNERS, COURT_LENGTH, COURT_WIDTH, Court, court_lines
-from nitobad.court_detect import snap_corners
+from nitomatch.sports.badminton.camera import Camera
+from nitomatch.sports.badminton.court import COURT_CORNERS, COURT_LENGTH, COURT_WIDTH, Court, court_lines
+from nitomatch.sports.badminton.court_detect import snap_corners
 
 from test_replay import look_at
 

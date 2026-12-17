@@ -28,8 +28,8 @@ NitoMatch 接下来要做什么。计划会随用户需求调整；有想法就�
 - 更多带标注的测试视频（单打、不同球馆与机位），每次引擎改动都跑精度报告。
 - 更稳的击球与发球检测；三维弹道拟合对起始帧更不敏感。
 - 更快的分析：硬件编码、批量推理、以 1080p 作为推荐输入。
-- 引擎拆分为共享核心 + 每个运动一个模块（见 [docs/architecture.md](docs/architecture.md)），Python 包统一改名为 `nitomatch`。
-- 后端巨型模块拆分：`events.py`、`hud.py`、`coach.py` 按职责拆包（见任务清单）。
+- 🔧 引擎拆分为共享核心 + 每个运动一个模块：代码已迁到 `nitomatch` 包（`core/` 与 `sports/badminton/`，Python 包统一改名，见 [docs/architecture.md](docs/architecture.md)），旧的 `nitobad` 保留为兼容层。剩下的是把球场、跟踪、相机、弹道、比分解码、移动统计、教练、HUD 里的通用部分抽到 `core/`，每抽一个都用测试视频确认结果不变。
+- 后端巨型模块拆分：`events.py`、`hud.py`、`coach.py` 按职责拆包。
 
 ## 🔜 3. 使用体验
 

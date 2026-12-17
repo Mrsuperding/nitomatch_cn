@@ -2,9 +2,9 @@
 
 import numpy as np
 
-from nitobad.detect import L_ANK, L_HIP, L_KNEE, L_SHO, R_ANK, R_HIP, R_KNEE, R_SHO, Detection, foot_point
-from nitobad.court import COURT_LENGTH, COURT_WIDTH, NET_Y
-from nitobad.tracker import (
+from nitomatch.core.pose import L_ANK, L_HIP, L_KNEE, L_SHO, R_ANK, R_HIP, R_KNEE, R_SHO, Detection, foot_point
+from nitomatch.sports.badminton.court import COURT_LENGTH, COURT_WIDTH, NET_Y
+from nitomatch.sports.badminton.tracker import (
     MOVING_M,
     TrackerConfig,
     _drop_hidden_feet,
@@ -79,7 +79,7 @@ def test_a_right_tracking_is_not_touched():
 
 
 def test_the_names_are_put_back_only_when_the_sport_asks(monkeypatch):
-    from nitobad import tracker
+    from nitomatch.sports.badminton import tracker
 
     calls = []
     monkeypatch.setattr(tracker, "fix_swaps", lambda *a, **k: calls.append(1) or 0)
@@ -234,8 +234,8 @@ def test_the_boxes_chosen_at_setup_reach_the_analysis():
     import pytest
 
     pytest.importorskip("torch")  # the API loads the shuttle model's code
-    from nitobad.api import StartRequest
-    from nitobad.pipeline import JobSettings
+    from nitomatch.sports.badminton.api import StartRequest
+    from nitomatch.sports.badminton.pipeline import JobSettings
 
     corners = [[0, 0], [1, 0], [1, 1], [0, 1]]
     boxes = [[101.0, 99.0, 140.0, 201.0], [498.0, 100.0, 541.0, 200.0]]

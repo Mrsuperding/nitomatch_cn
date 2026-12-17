@@ -2,7 +2,7 @@
 # http://localhost:5173 (hot reload). Use start.ps1 / start-lan.ps1 to open the app on an iPhone.
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProgressPreference = "SilentlyContinue"   # no progress bar for the requests below
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\backend'; .\.venv\Scripts\python.exe -m uvicorn nitobad.api:app --port 8000"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\backend'; .\.venv\Scripts\python.exe -m uvicorn nitomatch.core.api:app --port 8000"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\frontend'; npm run dev"
 
 # True as soon as the address answers, false after that many seconds without an answer.

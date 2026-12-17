@@ -1,17 +1,17 @@
 # 为服务器分析
 
-本地应用和命令行分析的是"机器前面那个人"自己的视频。`nitobad.worker` 分析的是服务器分发的视频：托管的 NitoMatch 服务，或任何实现了同样几个接口的服务器。用的是同一条流水线，结果也一样。
+本地应用和命令行分析的是"机器前面那个人"自己的视频。`nitomatch.worker` 分析的是服务器分发的视频：托管的 NitoMatch 服务，或任何实现了同样几个接口的服务器。用的是同一条流水线，结果也一样。
 
 ```bash
 cd backend
-NITOMATCH_WORKER_TOKEN=nmw_... python -m nitobad.worker --server https://app.nitomatch.com
+NITOMATCH_WORKER_TOKEN=nmw_... python -m nitomatch.worker --server https://app.nitomatch.com
 ```
 
 Windows（PowerShell）先设环境变量：
 
 ```powershell
 $env:NITOMATCH_WORKER_TOKEN = "nmw_..."
-python -m nitobad.worker --server https://app.nitomatch.com
+python -m nitomatch.worker --server https://app.nitomatch.com
 ```
 
 服务器地址也可以用 `NITOMATCH_WORKER_SERVER` 给。优先用环境变量而不是 `--token`：同一台机器上的其他用户能看到命令行。
@@ -52,7 +52,7 @@ docker run --rm --gpus all --shm-size=1g \
 ovhai job run --flavor l4-1-gpu --flavor-count 1 \
     -e NITOMATCH_WORKER_SERVER=https://... -e NITOMATCH_WORKER_TOKEN="$NITOMATCH_WORKER_TOKEN" \
     <registry>/nitomatch-worker:<tag> \
-    -- bash -c "cd /workspace/backend && python -m nitobad.worker --once"
+    -- bash -c "cd /workspace/backend && python -m nitomatch.worker --once"
 ```
 
 带 `--once` 时 job 在分析结束后退出，计费也随之停止。在 NVIDIA L4 上实测一次：60 fps 的 92 秒视频用 314 秒分析完（含传输），笔记本 RTX 4060 上是 427 秒，另加约一分半的机器启动与拉镜像时间。

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from nitobad.takes import ON_AIR_SIM, PAD_S, Takes, _structure, find_takes
+from nitomatch.sports.badminton.takes import ON_AIR_SIM, PAD_S, Takes, _structure, find_takes
 
 FPS = 25.0
 

@@ -7,7 +7,7 @@ NitoMatch 以 GNU AGPL-3.0 授权（见 [LICENSE](LICENSE)）。它使用下列�
 | 组件 | 用途 | 许可证 | 来源 |
 |---|---|---|---|
 | Ultralytics YOLO11（代码与 `yolo11m-pose.pt` 权重） | 球员姿态 | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
-| TrackNetV3 + InpaintNet（结构改写于 `backend/nitobad/shuttle.py`，含检查点） | 羽毛球跟踪 | MIT | https://github.com/qaz812345/TrackNetV3 |
+| TrackNetV3 + InpaintNet（结构改写于 `backend/nitomatch/sports/badminton/shuttle.py`，含检查点） | 羽毛球跟踪 | MIT | https://github.com/qaz812345/TrackNetV3 |
 
 `InpaintNet` 只用于补帧，权重缺失时相关功能自动跳过。
 

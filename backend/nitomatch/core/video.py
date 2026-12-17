@@ -1,0 +1,178 @@
+"""Video reading (OpenCV) and writing (ffmpeg pipe, keeps the source audio)."""
+
+from __future__ import annotations
+
+import functools
+import queue
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from . import encoders
+from .config import settings
+
+
+def probe(path: str | Path) -> dict:
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        raise ValueError(f"cannot open video: {path}")
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise ValueError(f"cannot decode video: {path}")
+    h, w = frame.shape[:2]
+    return {"fps": float(fps), "n_frames": n, "width": w, "height": h, "duration_s": n / fps if fps else 0}
+
+
+def read_frame(path: str | Path, t: float) -> np.ndarray:
+    cap = cv2.VideoCapture(str(path))
+    cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, t) * 1000)
+    ok, frame = cap.read()
+    if not ok:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise ValueError("cannot read frame")
+    return frame
+
+
+def iter_frames(path: str | Path):
+    cap = cv2.VideoCapture(str(path))
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            yield frame
+    finally:
+        cap.release()
+
+
+def prefetch(frames, depth: int = 8):
+    """Decode the next frames in a background thread (OpenCV releases the GIL while
+    decoding), so that decoding overlaps with drawing the HUD.
+
+    Closing the generator stops the thread and closes `frames`. Without it, a render that
+    stops early (cancelled, failed) left the thread waiting for room in the queue for ever,
+    with the video file open: on Windows the job could then not be deleted."""
+    q: queue.Queue = queue.Queue(maxsize=depth)
+    done = object()
+    stop = threading.Event()
+
+    def put(item) -> bool:
+        while not stop.is_set():
+            try:
+                q.put(item, timeout=0.1)
+                return True
+            except queue.Full:
+                pass
+        return False
+
+    def worker():
+        try:
+            for f in frames:
+                if not put(f):
+                    break
+        finally:
+            close = getattr(frames, "close", None)
+            if close:
+                close()
+            put(done)
+
+    th = threading.Thread(target=worker, daemon=True)
+    th.start()
+    try:
+        while True:
+            f = q.get()
+            if f is done:
+                break
+            yield f
+    finally:
+        stop.set()
+        th.join(timeout=5)
+
+
+@functools.lru_cache(maxsize=1)
+def ffmpeg_bin() -> str:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise RuntimeError("ffmpeg not found in PATH")
+    return exe
+
+
+class VideoWriter:
+    """Pipes BGR frames to ffmpeg; muxes the audio of `audio_from` if it has any."""
+
+    def __init__(self, path: str | Path, width: int, height: int, fps: float, audio_from: str | Path | None = None):
+        # the graphics card's encoder when one works here (NVIDIA, AMD, Intel, Apple), else the CPU
+        enc = encoders.pick(ffmpeg_bin(), settings.encoder, settings.crf)
+        cmd = [
+            ffmpeg_bin(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr24",
+            "-s",
+            f"{width}x{height}",
+            "-r",
+            f"{fps:.6f}",
+            "-i",
+            "-",
+        ]
+        if audio_from:
+            cmd += [
+                "-i",
+                str(audio_from),
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0?",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+                "-shortest",
+            ]
+        cmd += encoders.quality_args(enc, settings.crf)
+        cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)]
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.encoder = enc
+        self.closed = False
+
+    def write(self, frame: np.ndarray) -> None:
+        self.proc.stdin.write(np.ascontiguousarray(frame).data)  # the buffer itself: no copy of the frame
+
+    def abort(self) -> None:
+        """Stop now, without letting ffmpeg finish the file (the analysis was cancelled): what
+        it wrote so far is not a playable video and is the caller's to delete."""
+        if self.closed:
+            return
+        self.closed = True
+        self.proc.kill()
+        for pipe in (self.proc.stdin, self.proc.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                pass  # frames still in the pipe of a process that is gone
+        self.proc.wait()
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self.proc.stdin.close()
+        err = self.proc.stderr.read().decode(errors="replace")
+        code = self.proc.wait()
+        if code != 0:
+            raise RuntimeError(f"ffmpeg failed ({code}): {err[-800:]}")

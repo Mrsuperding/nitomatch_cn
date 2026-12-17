@@ -12,4 +12,4 @@ py="$root/backend/.venv/bin/python"
 [ -x "$py" ] || { echo "NitoMatch is not installed yet: run ./setup.sh first." >&2; exit 1; }
 # the engine is found through PYTHONPATH so that the paths you type stay relative to the
 # folder you are in
-PYTHONPATH="$root/backend" exec "$py" -m nitobad.cli "$@"
+PYTHONPATH="$root/backend" exec "$py" -m nitomatch.cli "$@"

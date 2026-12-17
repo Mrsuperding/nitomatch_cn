@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_JSON = ROOT / "frontend" / "package.json"
 PYPROJECT = ROOT / "pyproject.toml"
-VERSION_PY = ROOT / "backend" / "nitobad" / "version.py"
+VERSION_PY = ROOT / "backend" / "nitomatch" / "core" / "version.py"
 INSTALL_TORCH = ROOT / "scripts" / "install_torch.py"
 DOCKERFILE = ROOT / "Dockerfile"
 
@@ -72,7 +72,7 @@ def main() -> int:
     failed = False
     versions = {
         "frontend/package.json": read_package_version(),
-        "backend/nitobad/version.py": read_fallback(),
+        "backend/nitomatch/core/version.py": read_fallback(),
         "pyproject.toml": read_pyproject_version(),
     }
     seen = {normalise(value) for value in versions.values()}

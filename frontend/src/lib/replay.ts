@@ -1,6 +1,6 @@
 /**
- * 3D replay of a moment of a match: data sent by GET /api/jobs/:id/replay (backend
- * nitobad/replay.py), or built from the synthetic match in the demo (lib/sim/replay.ts).
+ * 3D replay of a moment of a match: data sent by GET /api/badminton/jobs/:id/replay (backend
+ * nitomatch/sports/badminton/replay.py), or built from the synthetic match in the demo (lib/sim/replay.ts).
  * Court metres, x across (0..6.1), y along (0..13.4, net at 6.7), z up.
  */
 import type { Mode, Text } from './api'

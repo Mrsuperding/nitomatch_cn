@@ -1,4 +1,4 @@
-"""Command line (nitobad/cli.py): options, questions and settings. No model, no graphics card."""
+"""Command line (backend/nitomatch/sports/badminton/cli.py): options, questions and settings. No model, no graphics card."""
 
 import io
 
@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from nitobad import cli
+from nitomatch.sports.badminton import cli
 
 CORNERS = "200,440;440,440;380,120;260,120"
 

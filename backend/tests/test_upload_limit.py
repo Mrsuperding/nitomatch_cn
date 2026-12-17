@@ -9,8 +9,8 @@ import io
 
 import pytest
 
-from nitobad import jobs
-from nitobad.config import Settings
+from nitomatch.core import jobs
+from nitomatch.core.config import Settings
 
 
 def _stream(size: int) -> io.BytesIO:

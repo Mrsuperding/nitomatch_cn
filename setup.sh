@@ -40,5 +40,5 @@ VPY=backend/.venv/bin/python
 "$VPY" scripts/download_models.py --optional
 
 (cd frontend && npm ci --no-audit --no-fund)
-(cd backend && .venv/bin/python -c "from nitobad import device; d = device.current(); print('Analysis will run on:', d.name if d.accelerated else 'the CPU (no usable graphics card found: slower)')")
+(cd backend && .venv/bin/python -c "from nitomatch.core import device; d = device.current(); print('Analysis will run on:', d.name if d.accelerated else 'the CPU (no usable graphics card found: slower)')")
 echo "OK. Start NitoMatch with ./start.sh, or analyse a video from the command line with ./analyse.sh"

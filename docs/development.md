@@ -7,15 +7,18 @@ NitoMatch 里代码怎么写。[CONTRIBUTING.md](../CONTRIBUTING.md) 讲改动�
 1. **准确性靠数据说话。** 涉及检测、球路或计分的改动，要给出测试视频改动前后的数字（找到的回合数、与标注记分表比对正确的球路、需要手工修正的比分）。修好一个视频却弄坏另一个，不算修复。
 2. **先讲规则和物理，再谈单视频调参。** 只对某个机位或某个球馆成立的阈值是坏味道；羽毛球规则或物理模型（重力、空气阻力）才能泛化。
 3. **本地应用不往外发送任何东西。** 不做埋点、不上传、不调用第三方服务。托管服务（见 [ROADMAP.md](../ROADMAP.md)）是由用户自行选择的独立部署。
-4. **仓库内用中文，界面上多语言。** 代码标识符、注释、提交说明与文档统一使用中文（变量名、函数名等标识符仍用英文）。每个用户可见文本都要同时存在于 `zh`、`en`、`fr` 三种语言（`frontend/src/i18n/`、`backend/nitobad/i18n.py`、`knowledge/`）。
+4. **仓库内用中文，界面上多语言。** 代码标识符、注释、提交说明与文档统一使用中文（变量名、函数名等标识符仍用英文）。每个用户可见文本都要同时存在于 `zh`、`en`、`fr` 三种语言（`frontend/src/i18n/`、`backend/nitomatch/sports/badminton/i18n.py`、`knowledge/`）。
    画在视频上的文字（HUD、俯视图、烧进片段的标签）使用**为该视频选择**的语言，而不是界面语言：中文用户可以给英文观众做视频。所有写视频的代码都把该语言当作设置项（羽毛球用 `hud.lang`），启动它的界面提供选择，界面语言只作为默认值。
 5. **小步、可读。** 一个 PR 只做一件事。重构与行为变更分开发 PR。
 
 ## 仓库结构
 
 ```
-backend/nitobad/                   羽毛球引擎 + FastAPI 应用
+backend/nitomatch/core/            与运动无关的核心：配置、设备与显存、视频读写、取消、渲染进程池、
+                                   人员姿态检测、任务存储、HTTP 接口的通用部分
+backend/nitomatch/sports/          各运动：badminton/ 是羽毛球引擎与它自己的接口路由；__init__.py 是注册表
 backend/nitomatch/exchange.py      比赛数据包读写，各运动共用
+backend/nitobad/                   旧包名的兼容层：只重新导出 nitomatch 里的名字，不在这里写代码
 backend/tests/                     不依赖模型与 GPU 的测试
 knowledge/                         教练规则与文案（YAML，zh/en/fr）
 schema/                            match.json 的 JSON Schema
@@ -24,6 +27,8 @@ frontend/src/i18n/                 三语界面文案
 scripts/                           PyTorch 与模型下载、提交信息检查
 docs/                              安装、架构、引擎、数据格式与本规范
 ```
+
+模块一览、接口的地址规则与剩下的拆分工作见 [architecture.md](architecture.md)。
 
 ## Python（后端）
 
@@ -34,6 +39,7 @@ docs/                              安装、架构、引擎、数据格式与本
 - NumPy：逐帧循环要向量化；"未看到"用 `NaN`，不要用魔法值。
 - docstring 与注释解释**为什么**（羽毛球或物理上的原因、它避免了哪个 bug），而不是下一行在做什么。
 - 不用全局状态；设置通过 dataclass 传递（`JobSettings`、`HudOptions`……）。
+- **`nitomatch/core` 不依赖具体运动**：需要某个运动的部件时经 `nitomatch.sports` 注册表取得（`package(sport).engine()`、`.router()`……），不 `import nitomatch.sports.badminton`；`backend/tests/test_layout.py` 会检查。新代码从 `nitomatch` 导入，不要往兼容层 `nitobad` 里加东西。
 - **引擎里绝不写死显卡厂商**。计算设备来自 `device.current()`，编码器来自 `encoders.pick()`：直接调 `torch.cuda` 的代码只在部分显卡上能用。
 - 格式化与 lint：仓库根目录执行 `ruff format .` 再 `ruff check .`（配置在 `ruff.toml`，ruff 0.17.x）；CI 两项都查。
 - 类型检查：`mypy backend/nitobad backend/nitomatch`（配置见 `pyproject.toml` 的 `[tool.mypy]`），CI 会跑。
@@ -74,7 +80,7 @@ NitoMatch 以 AGPL-3.0 发布。新增依赖、模型或权重前先确认许可
 
 版本遵循[语义化版本](https://semver.org/)。发布 = 打 tag + GitHub Release，由维护者分两步：
 
-1. 一个 `chore(release): X.Y.Z` 的 PR，把 [CHANGELOG.md](../CHANGELOG.md) 的 "Unreleased" 段变成带版本号与日期的段，在上方新开一个空的 "Unreleased" 段，并更新 `frontend/package.json` 与 `backend/nitobad/api.py` 中的版本号。
+1. 一个 `chore(release): X.Y.Z` 的 PR，把 [CHANGELOG.md](../CHANGELOG.md) 的 "Unreleased" 段变成带版本号与日期的段，在上方新开一个空的 "Unreleased" 段，并更新 `frontend/package.json` 与 `backend/nitomatch/core/version.py` 中的版本号。
 2. 合并后在该提交上打 `vX.Y.Z` 标签，发布 GitHub Release，说明直接用该版本的变更日志（beta 标记为 pre-release）。
 
 两次发布之间，凡是改变用户可见行为的 PR，都要往 "Unreleased" 加一行。

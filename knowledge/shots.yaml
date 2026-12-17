@@ -15,7 +15,7 @@
 # The flight is read in 3D (fitted flight, or the 2D track on the vertical plane of the
 # shot), never as "up / down on the image", which perspective inverts for shots towards
 # or away from the camera. The rules that turn these cues into a label are in
-# backend/nitobad/events.py (EventAnalyzer._rule): smash = fast (<= 0.6 s) and down;
+# backend/nitomatch/sports/badminton/events.py (EventAnalyzer._rule): smash = fast (<= 0.6 s) and down;
 # fast and flat = drive (from below 2.2 m; from above the head when it carries to the middle
 # or the back of the court at 100 km/h or more; leaving slightly upwards without climbing above
 # 2.3 m, e.g. a flat return of serve); drop = down, slower, into the front. Drive or drop is

@@ -1,7 +1,7 @@
 # Positioning, movement and posture principles, written as rules the coaching
 # engine (phase 3) can check from tracking + pose data.
 #
-# Units: metres on the court plane (see backend/nitobad/court.py),
+# Units: metres on the court plane (see backend/nitomatch/sports/badminton/court.py),
 #        "depth" = distance from the net inside one's own half (0 .. 6.70).
 # Each rule has: what to measure, a threshold, and an explanation (FR/EN)
 # used to build feedback such as "point lost because ...".

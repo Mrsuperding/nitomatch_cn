@@ -78,6 +78,7 @@ Windows 上用 `.venv\Scripts\python.exe`。
 - **本地应用保持本地**：视频与分析结果永不外传。未来的托管服务（[ROADMAP.md](ROADMAP.md)）是独立的、由用户自行选择的部署。
 - **三语界面**：每个用户可见字符串都要同时写进 `zh.ts`、`en.ts` 和 `fr.ts`；`npm run i18n:check` 会校验三者的 key 是否一致。
 - **改动公共代码时不要破坏羽毛球流程**。
+- **`backend/nitomatch/core` 不依赖具体运动**：需要某个运动的部件时经 `nitomatch.sports` 注册表取得，不直接 import `nitomatch.sports.badminton`；新代码从 `nitomatch` 导入，不往兼容层 `backend/nitobad` 里加东西。模块的去向见 [docs/architecture.md](docs/architecture.md)。
 - **许可证**：只引入许可证允许商用且与 AGPL-3.0 兼容的依赖与模型（不接受"仅限非商业"的权重）。
 - 不要提交视频、分析结果（`data/`）、模型权重或密钥。
 - **格式**：提交前跑 `npm run format`（前端）与 `ruff format .`（Python）。

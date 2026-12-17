@@ -1,6 +1,6 @@
 # Coaching engine (phase 3): thresholds and texts, FR / EN.
 #
-# Loaded by backend/nitobad/coach.py and tactics.py. The rules come from
+# Loaded by backend/nitomatch/sports/badminton/coach.py and tactics.py. The rules come from
 # positioning.yaml and shots.yaml; this file holds what the engine needs to judge
 # a measure (thresholds) and to explain it (templates). Edit freely: the next
 # analysis uses the new values.

@@ -73,13 +73,16 @@ Linux / macOS 用 `./setup.sh` 和 `./start.sh`。
 
 - 命令行：`.\analyse.ps1 C:\videos\match.mp4 --lang zh`（Linux/macOS 用 `./analyse.sh`）。
 - Docker：`docker compose --profile cpu up -d --build`，然后打开 <http://localhost:8000>；NVIDIA/AMD 的 profile 见 `docker-compose.yml`。
-- 远程 worker：`python -m nitobad.worker --server ... --token ...`，仅支持羽毛球。
+- 远程 worker：`python -m nitomatch.worker --server ... --token ...`，仅支持羽毛球。
 
 ## 项目结构
 
 ```
-backend/nitobad/                羽毛球引擎 + FastAPI 应用 + 任务存储
+backend/nitomatch/core/         与运动无关的核心：配置、设备、视频读写、取消、渲染进程池、
+                                人员姿态检测、任务存储、HTTP 接口的通用部分
+backend/nitomatch/sports/       各运动：badminton/ 是羽毛球引擎与它自己的接口路由
 backend/nitomatch/exchange.py   比赛数据包的公共读写
+backend/nitobad/                旧包名的兼容层：已有脚本、缓存的分析结果和旧入口继续可用
 frontend/                       Vue 3 + Vite 应用（iOS 风格界面、PWA 清单、多语言）
 frontend/src/i18n/              中文、英文、法文界面文案
 knowledge/                      羽毛球知识库，含 zh / en / fr 文本
@@ -90,6 +93,8 @@ data/                           分析结果（视频、结果、日志；不纳
 start.ps1 / start-lan.ps1       Windows 上的局域网模式
 start-dev.ps1                   Vite 开发模式
 ```
+
+模块一览与接口的地址规则（`/api/badminton/...`，不带前缀的 `/api/...` 为兼容保留）见 [docs/architecture.md](docs/architecture.md)。
 
 ## 测试
 
@@ -102,7 +107,7 @@ cd ..\frontend
 npm run build
 ```
 
-后端测试覆盖不需要模型和 GPU 的部分：几何、比分解码、击球规则、羽毛球 API、三语知识库和 worker。
+后端测试覆盖不需要模型和 GPU 的部分：几何、比分解码、击球规则、羽毛球 API、三语知识库、worker 和架构规则（`nitomatch.core` 不依赖具体运动、旧包名 `nitobad` 的兼容层）。
 
 ## 文档
 

@@ -3,6 +3,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fmtDuration, type Stats } from '../lib/api'
+import { explain } from '../lib/errors'
 import type { ReplayRequest, ReplayScene } from '../lib/replay'
 
 const Replay3D = defineAsyncComponent(() => import('./Replay3D.vue'))
@@ -92,7 +93,7 @@ watch(
           <span>{{ t('replay.loading') }}</span>
           <span class="small muted">{{ t('replay.loadingFirst') }}</span>
         </div>
-        <div v-else-if="error" class="error-box">{{ error }}</div>
+        <div v-else-if="error" class="error-box">{{ explain(error, t).text }}</div>
         <Replay3D v-if="scene && !loading" :scene="scene" />
       </div>
     </div>
@@ -232,8 +233,26 @@ watch(
   .layout {
     grid-template-columns: 1fr;
   }
+  /* the scene first on a phone: the points to choose from come below it */
+  .viewer {
+    order: -1;
+  }
   .points {
     max-height: 220px;
+  }
+  .intro p {
+    display: none;
+  }
+  .range {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  /* the two fields share the line: a number field's built-in width (160 px each) would make
+     the page wider than the phone */
+  .range input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
   }
 }
 </style>

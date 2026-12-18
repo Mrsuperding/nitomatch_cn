@@ -37,6 +37,11 @@ defineProps<{ back: RouteLocationRaw; backLabel: string; kicker?: string; title:
 @media (max-width: 760px) {
   .title {
     font-size: 19px;
+    /* a file name is long: two lines are read more easily than a cut-off end */
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 }
 </style>

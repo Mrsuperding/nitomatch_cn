@@ -17,6 +17,7 @@ import {
   type PreviewPerson,
   type PreviewPlayer,
 } from '../lib/api'
+import { explain } from '../lib/errors'
 import { defaultHud, playerColors, withDefaults } from '../lib/hud'
 import { type Box, others, replace, restore } from '../lib/pick'
 import { badStep, parseScores } from '../lib/score'
@@ -936,7 +937,7 @@ const shownCount = computed(
               </dl>
             </div>
 
-            <div v-if="error" class="error-box small">{{ error }}</div>
+            <div v-if="error" class="error-box small">{{ explain(error, t).text }}</div>
           </div>
           <div class="nav">
             <!-- always laid out (hidden on the first step) so "next" keeps its size -->
@@ -1287,6 +1288,13 @@ const shownCount = computed(
   }
   .stepper button {
     justify-content: center;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .stepper button,
+  .score-in input,
+  .link {
+    min-height: 44px;
   }
 }
 </style>

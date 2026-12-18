@@ -424,6 +424,24 @@ export default {
       details: 'Détails techniques',
     },
   },
+  errors: {
+    noPlayers:
+      'Aucune image ne montre tous les joueurs sur le terrain. Choisissez un moment où tous les joueurs sont bien visibles, replacez les quatre coins du terrain et vérifiez simple ou double.',
+    notFound: 'Cette analyse est introuvable : elle a peut-être été supprimée.',
+    video:
+      'Cette vidéo ne peut pas être lue. Vérifiez que le fichier est complet, ou exportez-la à nouveau en MP4 (H.264).',
+    server:
+      'Le serveur a rencontré un problème ({status}). Réessayez dans un instant ; si cela continue, regardez la fenêtre où NitoMatch tourne sur l’ordinateur.',
+    details: 'Détails techniques',
+  },
+  overview: {
+    score: 'Score',
+    rallies: 'Échanges',
+    longest: 'Échange le plus long',
+    shots: '{n} coups',
+    fastest: 'Smash le plus rapide',
+    kmh: 'km/h',
+  },
   stats: {
     duration: 'Durée analysée',
     teamDistance: 'Distance cumulée',
@@ -631,6 +649,8 @@ export default {
   stroke: { forehand: 'Coup droit', backhand: 'Revers', around_head: 'Autour de la tête' },
   course: { straight: 'Droit', middle: 'Centre', cross: 'Croisé' },
   contactHeight: { high: 'Contact haut', mid: 'Contact mi-hauteur', low: 'Contact bas', very_low: 'Contact très bas' },
+  balance: 'Comment les points ont été gagnés et perdus',
+  measures: 'Mesures',
   coach: {
     none: 'Pas de conseils pour cette analyse : relancez-la (Réglages → Lancer) pour les obtenir.',
     pair: 'Équipe',

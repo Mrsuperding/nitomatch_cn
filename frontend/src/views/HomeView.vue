@@ -342,6 +342,12 @@ onUnmounted(() => {
   flex: none;
   margin-top: 1px;
 }
+/* what to do on an iPhone is of no use on the computer itself */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .phone-hint {
+    display: none;
+  }
+}
 .progress.wide {
   width: min(420px, 100%);
 }
@@ -436,7 +442,7 @@ onUnmounted(() => {
   top: 6px;
   left: 6px;
   padding: 2px 7px;
-  font-size: 10px;
+  font-size: 11px;
   background: rgba(0, 0, 0, 0.62);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -472,6 +478,7 @@ onUnmounted(() => {
   gap: 4px;
 }
 .icon-btn {
+  position: relative;
   display: grid;
   place-items: center;
   width: 34px;
@@ -483,6 +490,13 @@ onUnmounted(() => {
   color: var(--muted);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+/* the finger lands on at least 44 x 44 px around the drawing, whatever the button's size */
+.icon-btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
 }
 .icon-btn:hover {
   background: rgba(255, 255, 255, 0.07);
@@ -529,7 +543,7 @@ onUnmounted(() => {
     font-size: 14px;
   }
   .meta {
-    font-size: 11px;
+    font-size: 12px;
   }
   .card-actions {
     flex-direction: row;
@@ -537,6 +551,9 @@ onUnmounted(() => {
   .icon-btn {
     width: 30px;
     height: 30px;
+  }
+  .icon-btn::after {
+    inset: -7px;
   }
 }
 </style>

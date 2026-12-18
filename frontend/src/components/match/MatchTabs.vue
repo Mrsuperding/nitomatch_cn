@@ -76,4 +76,24 @@ defineEmits<{ pick: [id: string] }>()
   background: rgba(0, 0, 0, 0.22);
   color: inherit;
 }
+@media (hover: none), (pointer: coarse) {
+  .match-tabs a,
+  .match-tabs button {
+    min-height: 44px;
+  }
+}
+/* On a phone the tabs do not fit in one line (six of them are wider than the screen): they
+   share the width over two lines instead of hiding the last ones in a scroll with no sign. */
+@media (max-width: 640px) {
+  .match-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .match-tabs a,
+  .match-tabs button {
+    flex: 1 1 28%;
+    text-align: center;
+    padding: 9px 6px;
+  }
+}
 </style>

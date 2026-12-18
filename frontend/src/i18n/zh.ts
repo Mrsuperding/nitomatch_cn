@@ -387,6 +387,22 @@ export default {
       details: '技术细节',
     },
   },
+  errors: {
+    noPlayers:
+      '没有找到所有球员都在球场内的画面。请换一个所有球员都清晰可见的时刻，或重新标定球场的四个角，并确认是单打还是双打。',
+    notFound: '找不到这个分析，它可能已被删除。',
+    video: '无法读取这个视频。请确认文件完整，必要时重新导出为 MP4（H.264）。',
+    server: '服务器出了问题（{status}）。请稍后重试；如果反复出现，请查看电脑上运行 NitoMatch 的窗口。',
+    details: '技术细节',
+  },
+  overview: {
+    score: '比分',
+    rallies: '回合',
+    longest: '最长回合',
+    shots: '{n} 拍',
+    fastest: '最快杀球',
+    kmh: 'km/h',
+  },
   stats: {
     duration: '分析时长',
     teamDistance: '总距离',
@@ -585,6 +601,8 @@ export default {
   stroke: { forehand: '正手', backhand: '反手', around_head: '绕头击球' },
   course: { straight: '直线', middle: '中路', cross: '斜线' },
   contactHeight: { high: '高点击球', mid: '中点击球', low: '低点击球', very_low: '极低点击球' },
+  balance: '得分与失分的构成',
+  measures: '测量数据',
   coach: {
     none: '此分析没有指导内容：请重新运行（设置 → 开始）以获取。',
     pair: '组合',

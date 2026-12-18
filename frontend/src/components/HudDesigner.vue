@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Corner, type HudSettings, type HudTemplate, type HudTheme, type Mode } from '../lib/api'
+import { explain } from '../lib/errors'
 import { ELEMENT_GROUPS, PALETTES, PRESETS, playerColors, withDefaults } from '../lib/hud'
 
 const hud = defineModel<HudSettings>({ required: true })
@@ -356,7 +357,7 @@ const pct = (v: number) => `${Math.round(v * 100)} %`
         <button class="btn sm" @click="tab = 'models'">{{ t('hud.toTemplates') }}</button>
       </template>
     </section>
-    <div v-if="error" class="error-box small">{{ error }}</div>
+    <div v-if="error" class="error-box small">{{ explain(error, t).text }}</div>
   </div>
 </template>
 
@@ -386,6 +387,11 @@ const pct = (v: number) => `${Math.round(v * 100)} %`
 .dtabs button.on {
   background: var(--accent);
   color: #04121c;
+}
+@media (hover: none), (pointer: coarse) {
+  .dtabs button {
+    min-height: 44px;
+  }
 }
 .dpanel {
   display: flex;

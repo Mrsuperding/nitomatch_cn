@@ -6,7 +6,7 @@ import copy
 import json
 import pickle
 import time
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import asdict, dataclass, field
 from functools import partial
 from pathlib import Path
@@ -18,8 +18,10 @@ import numpy as np
 from .analysis import Analysis, PlayerTrack, clean_trajectory, ground_contact
 from . import replay
 from .camera import Camera, background_image
+from nitomatch.core import frames
 from nitomatch.core.cancel import Background, Cancelled, checkpoint, run_process
 from nitomatch.core.outputs import StagedResult
+from nitomatch.core.perf import Perf
 from nitomatch.core.render_pool import RenderPool, fit_shared_memory, shared_memory_room, workers_for
 from .scoring import parse_scores
 from .coach import coach_report
@@ -31,7 +33,8 @@ from .hud import HudOptions, HudRenderer, player_colors
 from .i18n import strings
 from nitomatch.core.memory import free_gpu, is_out_of_memory
 from .shuttle import ShuttleTracker
-from .takes import Takes, find_takes
+from .takes import THUMB, Takes, find_takes
+from .takes import thumb_bytes as takes_thumb
 from .takes import scan as scan_takes
 from .tracker import (
     TrackerConfig,
@@ -48,7 +51,7 @@ from .tracker import (
     tracked_side,
     unclear_pick,
 )
-from nitomatch.core.video import VideoWriter, ffmpeg_bin, iter_frames, prefetch, probe, read_frame
+from nitomatch.core.video import TimedFrames, VideoWriter, ffmpeg_bin, iter_frames, prefetch, probe, read_frame
 
 Progress = Callable[[str, float], None]
 # TrackNet batch sizes tried in turn when the GPU runs out of memory
@@ -66,6 +69,11 @@ FALLBACK_IMGSZ = 1920
 
 def _noop(stage: str, frac: float) -> None:
     pass
+
+
+def stage(perf: Perf | None, name: str, frames: int | None = None):
+    """Times a stage of the analysis when a `Perf` keeps the times; nothing to do without one."""
+    return perf.stage(name, frames) if perf is not None else nullcontext()
 
 
 @dataclass
@@ -113,7 +121,14 @@ def detect_all(
     progress: Progress = _noop,
     imgsz: int | None = None,
     conf: float | None = None,
+    on_frame=None,
+    perf: Perf | None = None,
 ) -> list[list[Detection]]:
+    """Pose detection on every frame, cached in `cache`.
+
+    `on_frame(frame number, frame)` sees each decoded frame in the decoding thread, which has
+    time to spare while the network works: the thumbnails of the court scan and the frames of the
+    background image are made there instead of decoding the video again for them."""
     if cache and cache.exists():
         with open(cache, "rb") as fh:
             progress("detect", 1.0)
@@ -125,7 +140,8 @@ def detect_all(
     batch: list[np.ndarray] = []
     t0 = time.time()
     # decoding the next frames in a thread while the card works on these ones
-    with closing(prefetch(iter_frames(video), depth=2 * settings.batch_size)) as frames:
+    reader = TimedFrames(iter_frames(video))
+    with closing(prefetch(_keeping(reader, on_frame), depth=2 * settings.batch_size)) as frames:
         for frame in frames:
             batch.append(frame)
             if len(batch) == settings.batch_size:
@@ -137,10 +153,24 @@ def detect_all(
         out += _detect_batch(det, batch)
     progress("detect", 1.0)
     print(f"[nitobad] detection: {len(out)} frames in {time.time() - t0:.1f}s (imgsz {det.imgsz})")
+    if perf is not None:
+        perf.add("detect.decode", reader.seconds, reader.frames)
     if cache:
         with open(cache, "wb") as fh:
             pickle.dump(out, fh)
     return out
+
+
+def _keeping(reader: TimedFrames, on_frame):
+    """The frames of `reader`, each shown to `on_frame` first (in the decoding thread). Closing
+    this generator closes the decoding, so that the video file can be deleted on Windows."""
+    try:
+        for i, frame in enumerate(reader):
+            if on_frame:
+                on_frame(i, frame)
+            yield frame
+    finally:
+        reader.close()
 
 
 def _detect_batch(det: PoseDetector, frames: list[np.ndarray]) -> list[list[Detection]]:
@@ -185,7 +215,12 @@ def _side_roi(analysis: Analysis, side: int) -> tuple[int, int, int, int] | None
 
 
 def zoom_detect(
-    video: Path, cache: Path | None, analysis: Analysis, job: JobSettings, progress: Progress = _noop
+    video: Path,
+    cache: Path | None,
+    analysis: Analysis,
+    job: JobSettings,
+    progress: Progress = _noop,
+    perf: Perf | None = None,
 ) -> dict[int, list[Detection]]:
     """Second detection pass, zoomed on a half court whose players are small or were lost.
 
@@ -252,7 +287,8 @@ def zoom_detect(
 
     total = sum(int(need.sum()) for _, _, need in plans)
     done = 0
-    with closing(prefetch(iter_frames(video), depth=2 * settings.batch_size)) as frames:
+    reader = TimedFrames(iter_frames(video))
+    with closing(prefetch(reader, depth=2 * settings.batch_size)) as frames:
         for f, frame in enumerate(frames):
             if f >= n:
                 break
@@ -268,6 +304,8 @@ def zoom_detect(
     for side in batches:
         if batches[side]:
             flush(side)
+    if perf is not None:
+        perf.add("zoom.decode", reader.seconds, reader.frames)
     out: dict[int, list[Detection]] = {}  # frame by frame, side 0 first: the order a single batch gave
     for f in sorted(set().union(*(found[side] for side in found))):
         out[f] = [d for side in sorted(found) for d in found[side].get(f, [])]
@@ -433,7 +471,18 @@ def build_analysis(
 
 
 # ------------------------------------------------------------------ rendering
-def render_video(video: Path, analysis: Analysis, out_path: Path, hud: HudOptions, progress: Progress = _noop) -> None:
+def render_video(
+    video: Path,
+    analysis: Analysis,
+    out_path: Path,
+    hud: HudOptions,
+    progress: Progress = _noop,
+    perf: Perf | None = None,
+) -> None:
+    """Draws the HUD on every frame and writes the video. With a `Perf`, the time is split
+    between its three jobs, which go on at the same time: the decoding (in a thread), the drawing
+    (in worker processes) and the encoding (ffmpeg): what the main thread waited for each of them,
+    and the speed ffmpeg reports for itself."""
     workers = workers_for(settings.render_workers)
     room = shared_memory_room()
     fitted = fit_shared_memory(workers, analysis.height * analysis.width * 3, room)
@@ -445,8 +494,27 @@ def render_video(video: Path, analysis: Analysis, out_path: Path, hud: HudOption
         workers = fitted
     writer = VideoWriter(out_path, analysis.width, analysis.height, analysis.fps, audio_from=video)
     t0 = time.time()
-    frames = prefetch(iter_frames(video))
+    reader = TimedFrames(iter_frames(video))
+    frames = prefetch(reader)
+    waited = {"render.draw": 0.0, "render.encode": 0.0}
     pool = None
+
+    def write(img) -> None:
+        start = time.perf_counter()
+        writer.write(img)
+        waited["render.encode"] += time.perf_counter() - start
+
+    def drain(images) -> None:
+        """Writes the frames as they come out of the pool; waiting for one is waiting for a drawing."""
+        while True:
+            start = time.perf_counter()
+            try:
+                img = next(images)
+            except StopIteration:
+                return
+            waited["render.draw"] += time.perf_counter() - start
+            write(img)
+
     try:
         if workers > 1:
             pool = RenderPool(partial(HudRenderer, analysis, hud), (analysis.height, analysis.width, 3), workers)
@@ -454,19 +522,20 @@ def render_video(video: Path, analysis: Analysis, out_path: Path, hud: HudOption
                 if i >= analysis.n_frames:
                     break
                 checkpoint()
-                for img in pool.draw(frame, i):
-                    writer.write(img)
+                drain(pool.draw(frame, i))
                 if i % 15 == 0:
                     progress("render", i / analysis.n_frames)
-            for img in pool.finished():
-                writer.write(img)
+            drain(pool.finished())
         else:
             renderer = HudRenderer(analysis, hud)
             for i, frame in enumerate(frames):
                 if i >= analysis.n_frames:
                     break
                 checkpoint()
-                writer.write(renderer.render(frame, i))
+                start = time.perf_counter()
+                img = renderer.render(frame, i)
+                waited["render.draw"] += time.perf_counter() - start
+                write(img)
                 if i % 15 == 0:
                     progress("render", i / analysis.n_frames)
     except (Cancelled, KeyboardInterrupt):  # cancelled in the app, Ctrl+C on the command line
@@ -482,6 +551,11 @@ def render_video(video: Path, analysis: Analysis, out_path: Path, hud: HudOption
         f"[nitobad] render ({writer.encoder}, {workers} drawing process{'es' if workers > 1 else ''}): "
         f"{analysis.n_frames} frames in {time.time() - t0:.1f}s"
     )
+    if perf is not None:
+        n = analysis.n_frames
+        perf.add("render.decode", reader.seconds, reader.frames)
+        perf.add("render.draw", waited["render.draw"], n)
+        perf.add("render.encode", waited["render.encode"], n, fps=writer.encode_fps)
 
 
 def track_shuttle(video: Path, cache: Path | None, progress: Progress = _noop) -> np.ndarray | None:
@@ -507,13 +581,14 @@ def track_shuttle(video: Path, cache: Path | None, progress: Progress = _noop) -
     return res
 
 
-def background(video: Path, cache: Path | None) -> np.ndarray:
-    """Median background image of the video (players removed), cached as JPEG."""
+def background(video: Path, cache: Path | None, frames: list[np.ndarray] | None = None) -> np.ndarray:
+    """Median background image of the video (players removed), cached as JPEG. `frames`: frames
+    spread over the video that the detection's decoding kept, when there are any."""
     if cache and cache.exists():
         img = cv2.imread(str(cache))
         if img is not None:
             return img
-    img = background_image(video)
+    img = background_image(video, frames=frames)
     if cache:
         cv2.imwrite(str(cache), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return img
@@ -603,6 +678,7 @@ def _reset_caches(out_dir: Path, key: dict) -> None:
             "takes.npz",
         ):
             (out_dir / name).unlink(missing_ok=True)
+        frames.remove(out_dir / "frames")
         kfile.write_text(json.dumps(key), encoding="utf-8")
 
 
@@ -676,11 +752,18 @@ def _start_analysis(video, out_dir, all_dets, job, scanned, shuttle_raw, progres
     raise last_error
 
 
-def analyse(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _noop, zoom: bool = True):
+def analyse(
+    video: Path,
+    out_dir: Path,
+    job: JobSettings,
+    progress: Progress = _noop,
+    zoom: bool = True,
+    perf: Perf | None = None,
+):
     """Detection (cached) -> tracking -> events -> coaching. Returns (analysis, ev, video used).
 
     `zoom=False` skips the zoomed second detection pass (to rebuild something from the
-    caches of an analysis made without it, exactly as it was).
+    caches of an analysis made without it, exactly as it was). `perf` times each stage (perf.py).
 
     A cancelled analysis leaves from here by `Cancelled` (see cancel.py): the loops over the
     frames of the video and the score decoding stop where they are, the shorter steps
@@ -693,23 +776,78 @@ def analyse(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _
         video = trimmed_video(video, out_dir, *bounds, progress)
         # times chosen on the original video (reference frame) move with the cut
         job = JobSettings.from_dict({**asdict(job), "init_time": max(0.0, job.init_time - bounds[0])})
-    # the scan for cuts (takes.py) decodes the whole video on the processor: it runs while the
-    # graphics card detects the players and follows the shuttle
-    scan = Background(scan_video, video, out_dir)
+    meta = probe(video)
+    fps, n = meta["fps"], max(1, meta["n_frames"])
+    if perf is not None:
+        perf.set_video(fps, n)
+    # The video is decoded once for the detection, and that decoding gives the court scan its
+    # thumbnails and the camera its background frames as well (frames.py): neither decodes again.
+    # A run that resumes from the cached detections keeps the thumbnails of the interrupted run,
+    # or makes them with one decoding, as the scan used to.
+    thumbs = frames.load(out_dir / "frames")
+    det_file, bg_file = out_dir / "detections.pkl", out_dir / "background.jpg"
+    if thumbs is None:
+        thumbs = frames.FrameCache(out_dir / "frames", n, THUMB)
+    making = not det_file.exists()
+    bg_frames: list[np.ndarray] = []
+    bg_at = set(np.linspace(0, max(0, n - 2), 25).astype(int).tolist()) if not bg_file.exists() else set()
+
+    def on_frame(i: int, frame: np.ndarray) -> None:
+        if making:
+            thumbs.put(i, takes_thumb(frame))
+        if i in bg_at:
+            bg_frames.append(frame.copy())
+
     try:
-        all_dets = detect_all(video, out_dir / "detections.pkl", progress)
-        free_gpu()
-        shuttle_raw = track_shuttle(video, out_dir / "shuttle.npy", progress) if job.shuttle else None
-        free_gpu()
-        progress("track", 0.0)
-        scanned = scan.result()
-    finally:
-        scan.stop()
+        with stage(perf, "detect", n):
+            all_dets = detect_all(video, det_file, progress, on_frame=on_frame, perf=perf)
+        # as many thumbnails as frames were really decoded (the frame count of the file's header
+        # is an estimate); the detections of an interrupted run may have come without any
+        found = len(all_dets)
+        if thumbs.written < found:
+            with stage(perf, "scan.decode", found):
+                for i, frame in enumerate(iter_frames(video)):
+                    checkpoint()
+                    if i < found:
+                        thumbs.put(i, takes_thumb(frame))
+        thumbs.finish()
+        bg = background(video, bg_file, bg_frames or None)
+        # the scan for cuts (takes.py) compares the thumbnails on the processor: it runs while
+        # the graphics card follows the shuttle
+        thumb_rows = thumbs.thumbs
+        scan = Background(
+            scan_video,
+            video,
+            out_dir,
+            thumbs=thumb_rows[:found] if thumb_rows is not None else None,
+            bg_image=bg,
+            perf=perf,
+        )
+        try:
+            free_gpu()
+            with stage(perf, "shuttle", found if job.shuttle else None):
+                shuttle_raw = track_shuttle(video, out_dir / "shuttle.npy", progress) if job.shuttle else None
+            free_gpu()
+            progress("track", 0.0)
+            with stage(perf, "scan.wait"):
+                scanned = scan.result()
+        finally:
+            scan.stop()
+    except Cancelled:
+        raise  # the thumbnails stay: the next run resumes from the cached detections
+    except BaseException:
+        del scan
+        thumbs.release()
+        raise
+    else:
+        del scan  # it holds a view of the thumbnails: gone before their file is deleted
+        thumbs.release()
     # an edited video (other cameras, jump cuts between rallies) is analysed take by take, on
     # a timeline with a pause between two takes (see takes.py); `run` is the job on that timeline
-    analysis, all_dets, takes, run, dets, shuttle = _start_analysis(
-        video, out_dir, all_dets, job, scanned, shuttle_raw, progress
-    )
+    with stage(perf, "track"):
+        analysis, all_dets, takes, run, dets, shuttle = _start_analysis(
+            video, out_dir, all_dets, job, scanned, shuttle_raw, progress
+        )
     if takes.edited:
         print(
             f"[nitobad] edited video: {len(takes.cuts) + 1} takes, "
@@ -717,48 +855,65 @@ def analyse(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _
         )
     checkpoint()
     # players too small or lost in the full picture: a second look, zoomed on their half court
-    zoomed = (
-        zoom_detect(video, out_dir / "detections_zoom.pkl", _on_video(analysis, takes), job, progress) if zoom else {}
-    )
+    zoomed: dict[int, list[Detection]] = {}
+    with stage(perf, "zoom"):
+        if zoom:
+            zoomed = zoom_detect(
+                video, out_dir / "detections_zoom.pkl", _on_video(analysis, takes), job, progress, perf=perf
+            )
     if zoomed:
         free_gpu()
         if takes.edited:
             zoomed = takes.pad_frames(zoomed)
-        analysis = build_analysis(video, merge_detections(dets, zoomed), run, keep=analysis)
+        with stage(perf, "track.zoomed"):
+            analysis = build_analysis(video, merge_detections(dets, zoomed), run, keep=analysis)
         checkpoint()
     cam = None
-    if shuttle is not None or takes.edited:
-        cam = calibrate_camera(video, job.corners, analysis.width, analysis.height, job.focal, out_dir)
+    with stage(perf, "camera"):
+        if shuttle is not None or takes.edited:
+            cam = calibrate_camera(video, job.corners, analysis.width, analysis.height, job.focal, out_dir)
     if takes.edited:
         swapped = takes.settle_partners(analysis, cam)
         if swapped:
             print(f"[nitobad] edited video: partners' names put back in {swapped} takes (from how tall they stand)")
     ev = None
-    if shuttle is not None:
-        analysis.camera = cam
-        ev, rallies, timeline = analyze_events(
-            analysis,
-            shuttle,
-            run.score_start,
-            run.rally_overrides,
-            cam,
-            run.score_final,
-            parse_scores(run.score_sequence) or None,
-            run.hit_overrides,
-            run.handed,
-        )
-        analysis.shuttle_xy, analysis.rallies, analysis.timeline = ev.xy, rallies, timeline
-    if takes.edited:
-        takes.unpad(analysis, ev)
-        analysis.on_air, analysis.takes = takes.on_air, takes.to_json()
-    analysis.coach = coach_report(analysis, analysis.rallies, analysis.camera)
+    with stage(perf, "events"):
+        if shuttle is not None:
+            analysis.camera = cam
+            ev, rallies, timeline = analyze_events(
+                analysis,
+                shuttle,
+                run.score_start,
+                run.rally_overrides,
+                cam,
+                run.score_final,
+                parse_scores(run.score_sequence) or None,
+                run.hit_overrides,
+                run.handed,
+            )
+            analysis.shuttle_xy, analysis.rallies, analysis.timeline = ev.xy, rallies, timeline
+        if takes.edited:
+            takes.unpad(analysis, ev)
+            analysis.on_air, analysis.takes = takes.on_air, takes.to_json()
+    with stage(perf, "coach"):
+        analysis.coach = coach_report(analysis, analysis.rallies, analysis.camera)
     checkpoint()
     return analysis, ev, video
 
 
-def scan_video(video: Path, out_dir: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Per frame, likeness to the background view and change from the previous frame (takes.scan), cached."""
-    return scan_takes(video, background(video, out_dir / "background.jpg"), out_dir / "takes.npz")
+def scan_video(
+    video: Path,
+    out_dir: Path,
+    thumbs=None,
+    bg_image: np.ndarray | None = None,
+    perf: Perf | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per frame, likeness to the background view and change from the previous frame (takes.scan),
+    cached. `thumbs`: the thumbnails the detection's decoding made (no decoding here then);
+    `bg_image`: the background image, when it was computed already."""
+    bg = bg_image if bg_image is not None else background(video, out_dir / "background.jpg")
+    with stage(perf, "scan.work"):
+        return scan_takes(video, bg, out_dir / "takes.npz", thumbs=thumbs)
 
 
 def video_takes(
@@ -823,7 +978,13 @@ def run(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _noop
 
     `timings` in the statistics: how long the analysis took (`analyse_s`), whether it came from the caches
     (`from_cache`: then it is what a correction costs on this computer) and how long the video took to draw
-    (`render_s`, of the last run that drew it)."""
+    (`render_s`, of the last run that drew it).
+
+    `perf` (perf.py): where that time went, stage by stage, with the frames per second and the
+    real-time factor of each (the video's frame rate over the stage's: 2 means twice as slow as
+    the video), and what the graphics card, the processor and the memory were used for. The whole
+    of it, samples included, is written to `perf.json`; the summary without the samples is
+    `perf` in the statistics, and the table is printed for the console."""
     worked = [False]  # something was detected again: the caches did not hold it all
 
     def watched(stage: str, frac: float) -> None:
@@ -832,10 +993,15 @@ def run(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _noop
         progress(stage, frac)
 
     before = last_timings(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    meta = probe(video)
+    perf = Perf(meta["fps"], meta["n_frames"])
+    perf.start()
     t0 = time.time()
-    analysis, ev, video = analyse(video, out_dir, job, watched)
-    events = events_stats(analysis, ev, analysis.rallies) if ev is not None else None
-    stats = analysis.stats()
+    analysis, ev, video = analyse(video, out_dir, job, watched, perf=perf)
+    with stage(perf, "results"):
+        events = events_stats(analysis, ev, analysis.rallies) if ev is not None else None
+        stats = analysis.stats()
     stats["events"] = events
     stats["coach"] = analysis.coach
     stats["team_names"] = analysis.team_names
@@ -854,8 +1020,14 @@ def run(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _noop
         save_scene(staged.path("scene.npz"), analysis, ev)
         progress("track", 1.0)
         if render:
-            t1 = time.time()
-            render_video(video, analysis, staged.path("output.mp4"), HudOptions.from_dict(job.hud), progress)
-            stats["timings"]["render_s"] = round(time.time() - t1, 1)
+            with stage(perf, "render", analysis.n_frames):
+                t1 = time.time()
+                render_video(video, analysis, staged.path("output.mp4"), HudOptions.from_dict(job.hud), progress, perf)
+                stats["timings"]["render_s"] = round(time.time() - t1, 1)
+        perf.stop()
+        stats["perf"] = perf.summary()
         staged.path("stats.json").write_text(json.dumps(stats), encoding="utf-8")
+    (out_dir / "perf.json").write_text(json.dumps(perf.report(), ensure_ascii=False), encoding="utf-8")
+    for line in perf.lines():
+        print(f"[nitobad] perf  {line}")
     return stats

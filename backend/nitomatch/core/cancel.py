@@ -72,14 +72,14 @@ class Background:
     it (its `checkpoint()` calls see the analysis's token), or by `stop()` when the analysis
     leaves early. `result()` waits for it and raises what it raised."""
 
-    def __init__(self, fn, *args) -> None:
+    def __init__(self, fn, *args, **kwargs) -> None:
         self._token = _Linked(getattr(_running, "token", None))
         self._result, self._error = None, None
 
         def run() -> None:
             with cancellable(self._token):
                 try:
-                    self._result = fn(*args)
+                    self._result = fn(*args, **kwargs)
                 except BaseException as exc:  # given to whoever asks for the result
                     self._error = exc
 

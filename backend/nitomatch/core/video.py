@@ -7,6 +7,7 @@ import queue
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -107,8 +108,40 @@ def ffmpeg_bin() -> str:
     return exe
 
 
+class TimedFrames:
+    """The frames of a generator, with the time spent getting each one kept in `seconds`: the
+    decoding itself, whether or not it went on while something else was computed. `frames` is
+    how many were read."""
+
+    def __init__(self, frames) -> None:
+        self.source = frames
+        self.frames = 0
+        self.seconds = 0.0
+
+    def __iter__(self):
+        it = iter(self.source)
+        while True:
+            start = time.perf_counter()
+            try:
+                frame = next(it)
+            except StopIteration:
+                break
+            self.seconds += time.perf_counter() - start
+            self.frames += 1
+            yield frame
+
+    def close(self) -> None:
+        """Stops the decoding (the source generator releases the video)."""
+        close = getattr(self.source, "close", None)
+        if close:
+            close()
+
+
 class VideoWriter:
-    """Pipes BGR frames to ffmpeg; muxes the audio of `audio_from` if it has any."""
+    """Pipes BGR frames to ffmpeg; muxes the audio of `audio_from` if it has any.
+
+    ffmpeg reports its progress on its standard output (`-progress`): `encoded_frames` and
+    `encode_seconds` say how fast it really encoded, whatever the rate the frames arrived at."""
 
     def __init__(self, path: str | Path, width: int, height: int, fps: float, audio_from: str | Path | None = None):
         # the graphics card's encoder when one works here (NVIDIA, AMD, Intel, Apple), else the CPU
@@ -118,6 +151,9 @@ class VideoWriter:
             "-hide_banner",
             "-loglevel",
             "error",
+            "-nostats",
+            "-progress",
+            "pipe:1",
             "-y",
             "-f",
             "rawvideo",
@@ -146,9 +182,36 @@ class VideoWriter:
             ]
         cmd += encoders.quality_args(enc, settings.crf)
         cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)]
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.encoder = enc
         self.closed = False
+        # what ffmpeg says it has encoded so far (read from its progress output by a thread of its own)
+        self.encoded_frames = 0
+        self.encode_seconds = 0.0
+        self._progress = threading.Thread(target=self._read_progress, name="ffmpeg-progress", daemon=True)
+        self._progress.start()
+
+    def _read_progress(self) -> None:
+        stdout = self.proc.stdout
+        if stdout is None:
+            return
+        for line in stdout:
+            key, _, value = line.decode(errors="replace").strip().partition("=")
+            if key == "frame":
+                try:
+                    self.encoded_frames = max(self.encoded_frames, int(value))
+                except ValueError:
+                    pass
+            elif key == "out_time_us":
+                try:
+                    self.encode_seconds = max(self.encode_seconds, int(value) / 1e6)
+                except ValueError:
+                    pass
+
+    @property
+    def encode_fps(self) -> float | None:
+        """ffmpeg's own encoding speed: frames it encoded per second of video it produced."""
+        return round(self.encoded_frames / self.encode_seconds, 1) if self.encode_seconds > 0 else None
 
     def write(self, frame: np.ndarray) -> None:
         self.proc.stdin.write(np.ascontiguousarray(frame).data)  # the buffer itself: no copy of the frame
@@ -166,6 +229,7 @@ class VideoWriter:
             except OSError:
                 pass  # frames still in the pipe of a process that is gone
         self.proc.wait()
+        self._progress.join(timeout=5)
 
     def close(self) -> None:
         if self.closed:
@@ -174,5 +238,6 @@ class VideoWriter:
         self.proc.stdin.close()
         err = self.proc.stderr.read().decode(errors="replace")
         code = self.proc.wait()
+        self._progress.join(timeout=5)
         if code != 0:
             raise RuntimeError(f"ffmpeg failed ({code}): {err[-800:]}")

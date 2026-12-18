@@ -67,15 +67,21 @@ const props = defineProps<{
   loadReplay?: (t0: number, t1: number) => Promise<ReplayScene>
 }>()
 const emit = defineEmits<{ seek: [t: number]; apply: [changes: Corrections]; redraw: []; cancelDraw: [] }>()
-const tab = defineModel<'video' | 'rallies' | 'stats' | 'coach' | 'replay' | 'export'>('tab', { default: 'video' })
+const tab = defineModel<'video' | 'rallies' | 'stats' | 'coach' | 'replay' | 'export' | 'perf'>('tab', {
+  default: 'video',
+})
 const slots = defineSlots<{ video(): unknown; export?(): unknown }>()
-const { t, n, locale } = useI18n()
+const { t, te, n, locale } = useI18n()
 
 const stats = computed(() => props.stats)
-// the 3D replay needs the shuttle; the export tab only exists where there is something to export (not in the demo)
+// the 3D replay needs the shuttle; the export tab only exists where there is something to export (not in the demo);
+// the performance tab where the analysis recorded where its time went (analyses made before that have none)
 const tabs = computed(() =>
-  (['video', 'rallies', 'stats', 'coach', 'replay', 'export'] as const).filter(
-    (k) => (k !== 'replay' || (props.loadReplay && stats.value.events)) && (k !== 'export' || !!slots.export),
+  (['video', 'rallies', 'stats', 'coach', 'replay', 'export', 'perf'] as const).filter(
+    (k) =>
+      (k !== 'replay' || (props.loadReplay && stats.value.events)) &&
+      (k !== 'export' || !!slots.export) &&
+      (k !== 'perf' || !!stats.value.perf),
   ),
 )
 // ------------------------------------------------------------- corrections
@@ -107,6 +113,24 @@ const rallyOf = (index: number) => stats.value.events?.rallies.find((r) => r.ind
 
 const pct = (v: number) => `${Math.round(v)} %`
 const ev = computed(() => stats.value.events ?? null)
+
+// ------------------------------------------------------------- performance (stats.perf)
+const perf = computed(() => stats.value.perf ?? null)
+/** the name of a stage in the language of the interface (a dot in the name becomes an underscore in the key) */
+const stageName = (name: string) => {
+  const key = `perf.stage.${name.replace('.', '_')}`
+  return te(key) ? t(key) : name
+}
+/** whether a translation exists for this key (a stage the interface does not know yet shows its code name) */
+const stageShares = computed(() => {
+  const total = perf.value?.total.stage_seconds || 1
+  return (perf.value?.stages ?? []).map((s) => ({
+    ...s,
+    label: stageName(s.name),
+    share: s.name.includes('.') ? null : (100 * s.seconds) / total,
+  }))
+})
+const secondsText = (s: number) => n(s, { maximumFractionDigits: s < 10 ? 2 : 1 })
 const teamColor = (side: number) => stats.value.players.find((p) => p.side === side)?.color ?? '#888'
 const playerOf = (pid: number) => stats.value.players.find((p) => p.pid === pid)
 const metres = (v: number | null | undefined, signed = false) =>
@@ -326,6 +350,86 @@ const metricsOf = (pid: number, group: MetricGroup) => {
 
     <section v-if="tab === 'export'" class="stats">
       <slot name="export" />
+    </section>
+
+    <!-- where the time of the analysis went: stage by stage, with the real-time factor of each -->
+    <section v-if="tab === 'perf' && perf" class="stats perf">
+      <div class="panel hud kpi-row perf-total">
+        <div class="kpi">
+          <div class="kicker">{{ t('perf.wall') }}</div>
+          <div class="big">{{ secondsText(perf.total.seconds) }} s</div>
+        </div>
+        <div class="kpi">
+          <div class="kicker">{{ t('perf.fps') }}</div>
+          <div class="big">{{ perf.total.fps ?? '—' }}</div>
+          <div class="small muted">{{ t('perf.col.fps') }}</div>
+        </div>
+        <div class="kpi">
+          <div class="kicker">{{ t('perf.realtime') }}</div>
+          <div class="big" :class="{ slow: (perf.total.realtime_factor ?? 0) > 1 }">
+            {{ perf.total.realtime_factor === null ? '—' : `${perf.total.realtime_factor}×` }}
+          </div>
+        </div>
+      </div>
+      <p class="small muted perf-hint">{{ t('perf.realtimeHint') }}</p>
+      <p v-if="stats.timings?.from_cache" class="small muted">{{ t('perf.fromCache') }}</p>
+      <p v-else class="small muted perf-hint">{{ t('perf.parallelHint') }}</p>
+
+      <div class="panel perf-table">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t('perf.col.stage') }}</th>
+              <th class="num">{{ t('perf.col.seconds') }}</th>
+              <th class="num">{{ t('perf.col.share') }}</th>
+              <th class="num frames">{{ t('perf.col.frames') }}</th>
+              <th class="num">{{ t('perf.col.fps') }}</th>
+              <th class="num">{{ t('perf.col.rt') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in stageShares" :key="s.name" :class="{ part: s.name.includes('.') }">
+              <td>{{ s.label }}</td>
+              <td class="num">{{ secondsText(s.seconds) }} s</td>
+              <td class="num muted">{{ s.share === null ? '' : pct(s.share) }}</td>
+              <td class="num frames">{{ s.frames || '' }}</td>
+              <td class="num">{{ s.fps ?? '' }}</td>
+              <td class="num" :class="{ slow: (s.realtime_factor ?? 0) > 1 }">
+                {{ s.realtime_factor === null ? '' : `${s.realtime_factor}×` }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel perf-res">
+        <h3>{{ t('perf.resources') }}</h3>
+        <div v-if="perf.resources.samples" class="metrics">
+          <div v-if="perf.resources.gpu_util_pct">
+            <b>{{ pct(perf.resources.gpu_util_pct.avg) }} / {{ pct(perf.resources.gpu_util_pct.max) }}</b>
+            <span>{{ t('perf.gpuUtil') }} · {{ t('perf.avg') }} / {{ t('perf.max') }}</span>
+          </div>
+          <div v-if="perf.resources.gpu_mem_mb">
+            <b>{{ n(perf.resources.gpu_mem_mb.max) }} MB</b><span>{{ t('perf.gpuMem') }}</span>
+          </div>
+          <div v-if="perf.resources.cuda_allocated_peak_mb">
+            <b>{{ n(perf.resources.cuda_allocated_peak_mb) }} MB</b><span>{{ t('perf.cudaPeak') }}</span>
+          </div>
+          <div v-if="perf.resources.cpu_pct">
+            <b>{{ pct(perf.resources.cpu_pct.avg) }} / {{ pct(perf.resources.cpu_pct.max) }}</b>
+            <span>{{ t('perf.cpu') }} · {{ t('perf.avg') }} / {{ t('perf.max') }}</span>
+          </div>
+          <div v-if="perf.resources.ram_mb">
+            <b>{{ n(perf.resources.ram_mb.max) }} MB</b><span>{{ t('perf.ram') }}</span>
+          </div>
+          <div v-if="perf.resources.system_ram_pct">
+            <b>{{ pct(perf.resources.system_ram_pct.avg) }}</b><span
+              >{{ t('perf.systemRam') }} · {{ t('perf.avg') }}</span
+            >
+          </div>
+        </div>
+        <p v-else class="small muted">{{ t('perf.unavailable') }}</p>
+      </div>
     </section>
 
     <section v-if="tab === 'rallies' && stats" class="stats">
@@ -1439,6 +1543,66 @@ select.winner {
 }
 .cl {
   display: none;
+}
+/* ------------------------------------------------------------- performance */
+.perf-total {
+  gap: 16px 36px;
+}
+.perf .kpi {
+  display: grid;
+  gap: 1px;
+}
+.perf .big {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.perf .big.slow,
+.perf td.slow {
+  color: var(--orange);
+}
+.perf-hint {
+  margin: -8px 2px 14px;
+}
+.perf-table {
+  padding: 6px 14px 10px;
+}
+.perf table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.perf th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.perf td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(34, 56, 76, 0.6);
+  vertical-align: top;
+}
+.perf tr:last-child td {
+  border-bottom: 0;
+}
+.perf tr.part td:first-child {
+  padding-left: 18px;
+  color: var(--muted);
+}
+.perf-res .metrics {
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .perf .big {
+    font-size: 22px;
+  }
+  .perf .frames {
+    display: none; /* the frame count gives little on a phone: the speed is what matters */
+  }
 }
 /* On a phone the table does not fit sideways (seven columns are twice the screen): each rally becomes a
    card — who plays when and the score on the first line, the shots on the next ones — with the name of each

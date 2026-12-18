@@ -51,9 +51,19 @@ STATURE_GAP = 0.05  # partners whose standing heights differ by this share can b
 STATURE_MARGIN = 0.03  # ... and are swapped back in a take where the order is the other way round by this much
 
 
-def _thumb(frame: np.ndarray) -> np.ndarray:
+def thumb_bytes(frame: np.ndarray) -> np.ndarray:
+    """The thumbnail as a frame cache stores it: grey levels 0–255 at THUMB size."""
     small = cv2.resize(frame, THUMB, interpolation=cv2.INTER_AREA)
-    return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+
+
+def _thumb(frame: np.ndarray) -> np.ndarray:
+    return thumb_bytes(frame).astype(np.float32)
+
+
+# for the detection's decoding, which makes the thumbnails as it goes (frames.py)
+thumb = _thumb
+thumb_bytes = thumb_bytes
 
 
 def _structure(thumb: np.ndarray) -> np.ndarray:
@@ -110,10 +120,15 @@ def _likeness(cur: np.ndarray, templates) -> float:
     return best
 
 
-def scan(video: str | Path, background: np.ndarray, cache: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
+def scan(
+    video: str | Path, background: np.ndarray, cache: Path | None = None, thumbs=None
+) -> tuple[np.ndarray, np.ndarray]:
     """Per frame: likeness to the background image (1 = the same view; the correlation of
     their lines and edges) and mean change from the previous frame. One decoding pass over
-    the video, cached."""
+    the video, cached.
+
+    `thumbs`: every frame already reduced by `_thumb` (frames.py: the detection's decoding
+    made them), which spares the decoding here."""
     if cache and cache.exists():
         data = np.load(cache)
         if "version" in data and int(data["version"]) == SCAN_VERSION:
@@ -122,19 +137,28 @@ def scan(video: str | Path, background: np.ndarray, cache: Path | None = None) -
     templates = _templates(ref)
     sim, diff = [], []
     prev = None
-    cap = cv2.VideoCapture(str(video))
-    try:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
+
+    def look(t: np.ndarray) -> None:
+        nonlocal prev
+        sim.append(_likeness(_structure_grid(t), templates))
+        diff.append(0.0 if prev is None else float(np.mean(np.abs(t - prev))))
+        prev = t
+
+    if thumbs is not None:
+        for t in thumbs:
             checkpoint()
-            t = _thumb(frame)
-            sim.append(_likeness(_structure_grid(t), templates))
-            diff.append(0.0 if prev is None else float(np.mean(np.abs(t - prev))))
-            prev = t
-    finally:
-        cap.release()
+            look(np.asarray(t, np.float32))
+    else:
+        cap = cv2.VideoCapture(str(video))
+        try:
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                checkpoint()
+                look(_thumb(frame))
+        finally:
+            cap.release()
     out = np.array(sim, np.float32), np.array(diff, np.float32)
     if cache:
         np.savez_compressed(cache, sim=out[0], diff=out[1], version=SCAN_VERSION)

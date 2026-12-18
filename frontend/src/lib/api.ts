@@ -471,6 +471,36 @@ export interface Stats {
   settings?: JobSettings
   /** how long the last run took: the analysis (from the caches or not), and drawing the video */
   timings?: { analyse_s: number; from_cache: boolean; render_s: number | null }
+  /** where the time went, stage by stage (backend perf.py); analyses made before it has none */
+  perf?: PerfSummary | null
+}
+
+export interface PerfStage {
+  name: string
+  seconds: number
+  frames: number
+  /** frames per second; the encoder's own figure for the encoding */
+  fps: number | null
+  /** the video's frame rate over this stage's rate: 2 = twice as slow as the video */
+  realtime_factor: number | null
+}
+
+export interface PerfSummary {
+  version: number
+  video_fps: number
+  frames: number
+  duration_s: number | null
+  stages: PerfStage[]
+  total: { seconds: number; stage_seconds: number; fps: number | null; realtime_factor: number | null }
+  resources: {
+    samples: number
+    gpu_util_pct: { avg: number; max: number } | null
+    gpu_mem_mb: { max: number } | null
+    cuda_allocated_peak_mb: number | null
+    cpu_pct: { avg: number; max: number } | null
+    ram_mb: { max: number } | null
+    system_ram_pct: { avg: number; max: number } | null
+  }
 }
 
 /** match.json, the part the app itself uses to write tables (schema/badminton.match.schema.json has it all). */

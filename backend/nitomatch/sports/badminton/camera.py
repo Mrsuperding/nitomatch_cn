@@ -227,8 +227,11 @@ class Camera:
         return float(fine[int(np.argmax([score(f) for f in fine]))])
 
 
-def background_image(video, n: int = 25) -> np.ndarray:
-    """Median of frames spread over the video: players and shuttle vanish."""
+def background_image(video, n: int = 25, frames=None) -> np.ndarray:
+    """Median of frames spread over the video: players and shuttle vanish. `frames`: those
+    frames already decoded (the detection's decoding kept them), which spares 25 seeks."""
+    if frames is not None and len(frames):
+        return np.median(np.stack(frames), axis=0).astype(np.uint8)
     cap = cv2.VideoCapture(str(video))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
     frames = []

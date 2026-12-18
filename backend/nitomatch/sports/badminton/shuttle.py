@@ -28,7 +28,7 @@ import torch.nn as nn
 from nitomatch.core.cancel import checkpoint
 from nitomatch.core.config import MODELS_DIR
 from nitomatch.core.device import current as current_device
-from nitomatch.core.video import ffmpeg_bin, probe
+from nitomatch.core.video import ffmpeg_bin, prefetch, probe
 
 NET_W, NET_H = 512, 288
 TRACKNET_FILE = MODELS_DIR / "tracknetv3" / "TrackNet_best.pt"
@@ -285,7 +285,10 @@ class ShuttleTracker:
         `stride` = step between two 8-frame windows: 1 is the paper's full
         temporal ensemble (8 predictions per frame), 4 keeps 2 predictions per
         frame for a quarter of the cost.
-        """
+
+        The video is decoded twice at 512x288 by ffmpeg, which is much faster than decoding
+        full frames: about 300 frames spread over it for the background, then every frame.
+        While the network works on a batch, a thread decodes the next frames."""
         meta = probe(video)
         W, H, n_total = meta["width"], meta["height"], max(1, meta["n_frames"])
         t0 = time.time()
@@ -334,7 +337,9 @@ class ShuttleTracker:
                 c = _heatmap_center(hm, self.threshold)
                 centers.append(None if c is None else (c[0] * W / NET_W, c[1] * H / NET_H))
 
-        with closing(_low_res_frames(video)) as frames:
+        # the frames come from a decoding that runs ahead in a thread of its own, so that the
+        # network never waits for ffmpeg
+        with closing(prefetch(_low_res_frames(video), depth=8)) as frames:
             for frame in frames:
                 checkpoint()
                 t = torch.from_numpy(frame).to(self.device).permute(2, 0, 1).float() / 255.0

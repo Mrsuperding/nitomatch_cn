@@ -17,7 +17,7 @@ const id = route.params.id as string
 
 const job = ref<Job | null>(null)
 const stats = ref<Stats | null>(null)
-const tab = ref<'video' | 'rallies' | 'stats' | 'coach' | 'replay' | 'export'>('video')
+const tab = ref<'video' | 'rallies' | 'stats' | 'coach' | 'replay' | 'export' | 'perf'>('video')
 const videoEl = ref<HTMLVideoElement>()
 const applying = ref(false)
 const loadError = ref('')

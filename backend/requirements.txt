@@ -15,6 +15,6 @@ pillow==13.0.0
 pyyaml==6.0.4
 fastapi==0.165.2
 uvicorn[standard]==0.55.0
-python-multipart==0.0.34
+python-multipart==0.0.37
 # 逐帧数据的 Excel 工作簿（frames_export.to_xlsx）；CSV 表不需要它
 openpyxl==3.1.5
